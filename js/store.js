@@ -1,7 +1,7 @@
 // Alle Daten liegen nur auf dem Handy (localStorage).
 const KEY = 'zielbedeuten.v1';
 
-const empty = () => ({ goals: [], events: [], notes: [], ui: { tab: 'ziele', filter: 'offen', calMode: 'monat' } });
+const empty = () => ({ goals: [], events: [], notes: [], ui: { tab: 'ziele', horizon: 'tag', calMode: 'monat', name: '' } });
 
 function load() {
   try {
@@ -42,3 +42,18 @@ export const fmtShort = s => { const d = parse(s); return `${pad(d.getDate())}.$
 export const fmtLong = s => { const d = parse(s); return `${WD_LONG[d.getDay()]}, ${d.getDate()}. ${MONTHS[d.getMonth()]}`; };
 export const daysUntil = s => Math.round((parse(s) - parse(todayIso())) / 864e5);
 export const num = n => Number(n || 0).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+
+// ---------- Zeiträume für Ziele ----------
+export const HORIZONS = [
+  ['tag', 'Heute', 'Tagesziel'],
+  ['woche', 'Woche', 'Wochenziel'],
+  ['monat', 'Monat', 'Monatsziel'],
+  ['leben', 'Leben', 'Lebensziel'],
+];
+export function deadlineFor(h, from = new Date()) {
+  const d = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  if (h === 'tag') return iso(d);
+  if (h === 'woche') { d.setDate(d.getDate() + (7 - ((d.getDay() + 6) % 7) - 1)); return iso(d); }
+  if (h === 'monat') return iso(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+  return null;
+}

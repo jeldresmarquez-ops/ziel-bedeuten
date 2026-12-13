@@ -1,6 +1,7 @@
 import { db, save, replaceAll, todayIso } from './store.js';
-import { ICON, openSheet, closeSheet, toast, confirmSheet } from './ui.js';
-import { renderGoals, newGoal } from './goals.js';
+import { ICON, esc, openSheet, closeSheet, toast, confirmSheet } from './ui.js';
+import { renderGoals, newGoal, parseShared, acceptShared } from './goals.js';
+import { quoteOfDay } from './quotes.js';
 import { renderCalendar, newEvent } from './calendar.js';
 import { renderNotes, newNote } from './notes.js';
 
@@ -19,29 +20,53 @@ const bar = document.getElementById('tabbar');
 
 function current() { return TABS.find(t => t.id === db.ui.tab) || TABS[0]; }
 
-function render() {
-  const t = current();
-  const tab = x => `<button class="tab ${x.id === t.id ? 'on' : ''}" data-tab="${x.id}">${x.icon}<span>${x.label}</span></button>`;
-  const addLabel = t.id === 'kalender' ? 'Neuer Termin' : t.id === 'notizen' ? 'Neue Notiz' : 'Neues Ziel';
-  bar.innerHTML = tab(TABS[0]) + tab(TABS[1]) + `<button class="fab" id="fab" aria-label="${addLabel}">${ICON.plusBig}</button>` + tab(TABS[2]) + tab(TABS[3]);
+// Tab-Leiste wird einmal gebaut; beim Wechsel gleitet die Markierung zum neuen Tab.
+function buildBar() {
+  const tab = x => `<button class="tab" data-tab="${x.id}">${x.icon}<span>${x.label}</span></button>`;
+  bar.innerHTML = `<span class="tab-ind"></span>` + tab(TABS[0]) + tab(TABS[1]) + `<button class="fab" id="fab" aria-label="Neu">${ICON.plusBig}</button>` + tab(TABS[2]) + tab(TABS[3]);
   bar.querySelector('#fab').onclick = () => current().add(render);
-  bar.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
-    if (db.ui.tab === b.dataset.tab) { scrollTo({ top: 0, behavior: 'smooth' }); return; }
-    db.ui.tab = b.dataset.tab; save(); render(); scrollTo(0, 0);
-  });
+  bar.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
+}
+
+function markTab() {
+  const t = current();
+  bar.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t.id));
+  const on = bar.querySelector('.tab.on');
+  const ind = bar.querySelector('.tab-ind');
+  if (on && ind) { ind.style.width = on.offsetWidth + 'px'; ind.style.transform = `translateX(${on.offsetLeft}px)`; }
+}
+
+function go(id) {
+  if (db.ui.tab === id) { scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  const from = TABS.findIndex(t => t.id === db.ui.tab);
+  const to = TABS.findIndex(t => t.id === id);
+  db.ui.tab = id; save();
+  scrollTo(0, 0);
+  render(to > from ? 'r' : 'l');
+}
+
+function render(dir) {
+  const t = current();
+  markTab();
   t.render(app);
+  if (dir) {
+    app.classList.remove('enter-r', 'enter-l');
+    void app.offsetWidth; // Animation neu starten
+    app.classList.add('enter-' + dir);
+  }
 }
 
 // ---------- Einstellungen ----------
 function renderMore(sheet) {
   const close = () => {};
   sheet.innerHTML = (`
-    <header class="head"><div><h1><span class="em">⚙️</span>Mehr</h1><p>Sicherung, Updates &amp; Infos</p></div></header>
-    <button class="card settings-item" data-update><span class="em">🔄</span><div><b>Nach Updates suchen</b><small>Version ${VERSION.replace('zb-v', '')}</small></div></button>
-    <button class="card settings-item" data-export><span class="em">💾</span><div><b>Sicherung speichern</b><small>Alle Ziele, Termine &amp; Notizen als Datei</small></div></button>
-    <label class="card settings-item" style="cursor:pointer"><span class="em">📂</span><div><b>Sicherung laden</b><small>Eine gespeicherte Datei wiederherstellen</small></div><input type="file" accept=".json,application/json" data-import hidden></label>
-    <div class="card settings-item" style="cursor:default"><span class="em">🔒</span><div><b>Deine Daten bleiben bei dir</b><small>Alles wird nur auf diesem Handy gespeichert – kein Konto, keine Cloud.</small></div></div>
-    <div class="card settings-item" style="cursor:default"><span class="em">📲</span><div><b>Tipp</b><small>Mit dem rosa Plus unten legst du überall Neues an: Ziele, Termine oder Notizen.</small></div></div>
+    <header class="head"><div><h1>Mehr</h1><p>Sicherung, Updates &amp; Infos</p></div></header>
+    <div class="card about"><img src="icons/icon-192.png" alt="" width="56" height="56"><div><b>Ziel bedeuten</b><small>Version ${VERSION.replace('zb-v', '')}</small></div></div>
+    <button class="card settings-item" data-update><span class="si">${ICON.refresh}</span><div><b>Nach Updates suchen</b><small>Neue Funktionen holen</small></div></button>
+    <button class="card settings-item" data-export><span class="si">${ICON.download}</span><div><b>Sicherung speichern</b><small>Alle Ziele, Termine &amp; Notizen als Datei</small></div></button>
+    <label class="card settings-item" style="cursor:pointer"><span class="si">${ICON.upload}</span><div><b>Sicherung laden</b><small>Eine gespeicherte Datei wiederherstellen</small></div><input type="file" accept=".json,application/json" data-import hidden></label>
+    <div class="card settings-item" style="cursor:default"><span class="si">${ICON.lock}</span><div><b>Deine Daten bleiben bei dir</b><small>Alles wird nur auf diesem Handy gespeichert – kein Konto, keine Cloud.</small></div></div>
+    <div class="card settings-item" style="cursor:default"><span class="si">${ICON.bulb}</span><div><b>Tipp</b><small>Fang immer mit dem schwersten Ziel an – danach wird jedes weitere leichter.</small></div></div>
     <button class="btn danger" data-wipe style="margin-top:6px">Alle Daten löschen</button>`);
 
   sheet.querySelector('[data-update]').onclick = () => checkUpdate(close);
@@ -53,7 +78,7 @@ function renderMore(sheet) {
       const data = JSON.parse(await file.text());
       if (!data || (!data.goals && !data.notes && !data.events)) throw new Error();
       if (!(await confirmSheet('Sicherung laden? Die aktuellen Daten werden ersetzt.', 'Ja, laden'))) return;
-      replaceAll(data); render(); toast('Sicherung geladen ✓');
+      replaceAll(data); render(); toast('Sicherung geladen');
     } catch { toast('Diese Datei ist keine gültige Sicherung'); }
   };
   sheet.querySelector('[data-wipe]').onclick = async () => {
@@ -73,19 +98,19 @@ async function exportBackup() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  toast('Sicherung gespeichert 💾');
+  toast('Sicherung gespeichert');
 }
 
 async function checkUpdate(closeSettings) {
-  toast('Suche nach Updates …', '', 1500);
+  toast('Suche nach Updates', '', 1500);
   try {
     const txt = await (await fetch('sw.js?check=' + Date.now(), { cache: 'no-store' })).text();
     const server = (txt.match(/VERSION = '([^']+)'/) || [])[1];
     if (!server) throw new Error();
-    if (server === VERSION) { toast('Du hast die neueste Version ✓', `Version ${VERSION.replace('zb-v', '')}`); return; }
+    if (server === VERSION) { toast('Du hast die neueste Version', `Version ${VERSION.replace('zb-v', '')}`); return; }
     closeSettings();
     const { sheet } = openSheet(`
-      <div class="sheet-h"><h3>Update verfügbar 🎉</h3></div>
+      <div class="sheet-h"><h3>Update verfügbar</h3></div>
       <p style="color:var(--muted);margin:0 0 16px">Neue Version ${server.replace('zb-v', '')} (du hast ${VERSION.replace('zb-v', '')}). Deine Ziele, Termine und Notizen bleiben erhalten.</p>
       <div class="btns"><button class="btn" data-go>Jetzt aktualisieren</button><button class="btn ghost" data-close>Später</button></div>`);
     sheet.querySelector('[data-go]').onclick = async () => {
@@ -99,12 +124,33 @@ async function checkUpdate(closeSettings) {
 }
 
 // ---------- Start ----------
+buildBar();
 render();
+addEventListener('resize', markTab);
+document.fonts?.ready.then(markTab);
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator && location.hostname !== 'localhost') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
-// Um Mitternacht / beim Zurückkehren neu zeichnen (z. B. „heute fällig“)
+
+// Startbildschirm: Name, Spruch, Tipp und ein Lade-Knopf – danach öffnet sich die App.
+const splash = document.getElementById('splash');
+const [sq, sa] = quoteOfDay();
+splash.querySelector('.sp-quote').innerHTML = `„${esc(sq)}“${sa ? `<small>${esc(sa)}</small>` : ''}`;
+const openApp = () => {
+  if (splash.classList.contains('gone')) return;
+  splash.classList.add('gone');
+  setTimeout(() => splash.remove(), 600);
+  markTab();
+  // Geteiltes Ziel aus einem Link (#ziel=…)
+  const shared = parseShared(location.hash);
+  if (shared) { history.replaceState(null, '', location.pathname); acceptShared(shared, () => render()); }
+};
+setTimeout(() => { splash.querySelector('.sp-btn').classList.add('ready'); splash.querySelector('.sp-btn span').textContent = 'Los geht’s'; }, 1900);
+setTimeout(openApp, 2400);
+splash.querySelector('.sp-btn').onclick = openApp;
+
+// Beim Zurückkehren an einem neuen Tag neu zeichnen
 let lastDay = todayIso();
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && todayIso() !== lastDay) { lastDay = todayIso(); closeSheet(); render(); }

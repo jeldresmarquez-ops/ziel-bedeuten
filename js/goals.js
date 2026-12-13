@@ -1,9 +1,9 @@
-import { db, save, uid, iso, todayIso, fmtShort, daysUntil, num } from './store.js';
-import { esc, ICON, openSheet, closeSheet, toast, confetti, confirmSheet } from './ui.js';
-import { quoteOfDay, randomQuote, CELEBRATE } from './quotes.js';
+import { db, save, uid, todayIso, fmtShort, fmtLong, daysUntil, num, HORIZONS, deadlineFor } from './store.js';
+import { esc, ICON, GOAL_ICONS, tile, openSheet, toast, confirmSheet, haptic } from './ui.js';
+import { quoteOfDay, randomQuote } from './quotes.js';
 
-const EMOJIS = ['🎯', '🌱', '🚀', '⭐', '💎', '🔥', '🏆', '👑', '💰', '💪', '📚', '🏃', '🧘', '✈️', '🏠', '🚗', '❤️', '🎓', '💼', '🍎', '🎨', '🎵', '🌍', '🕌', '🛍️', '📱', '😴', '💧'];
 let quoteOffset = 0;
+const hName = h => (HORIZONS.find(x => x[0] === h) || HORIZONS[3])[2];
 
 export function progress(g) {
   if (g.kind === 'zahl' && g.target > 0) return Math.max(0, Math.min(1, (g.current || 0) / g.target));
@@ -12,109 +12,126 @@ export function progress(g) {
 }
 const hasBar = g => (g.kind === 'zahl' && g.target > 0) || (g.kind === 'schritte' && g.steps?.length);
 
-function deadlineText(g) {
-  if (!g.deadline) return '';
+// Welche Ziele gehören in welchen Reiter? Erledigte aus vergangenen Zeiträumen verschwinden,
+// offene aus vergangenen Zeiträumen bleiben sichtbar (als „überfällig“).
+function inHorizon(g, h) {
+  if ((g.horizon || 'leben') !== h) return false;
+  if (!g.deadline || h === 'leben') return true;
+  return g.deadline >= todayIso() || !g.done;
+}
+
+function lateText(g) {
+  if (!g.deadline || g.done || g.horizon === 'leben') return '';
   const d = daysUntil(g.deadline);
-  if (d < 0) return `<span class="late">${-d === 1 ? 'seit gestern' : `seit ${-d} Tagen`} überfällig</span>`;
-  if (d === 0) return 'heute fällig ⏰';
-  if (d === 1) return 'bis morgen';
-  return `bis ${fmtShort(g.deadline).slice(0, 6)} · noch ${d} Tage`;
+  if (d >= 0) return '';
+  return `<span class="late">${d === -1 ? 'seit gestern offen' : `seit ${-d} Tagen offen`}</span>`;
 }
 
 function metaText(g) {
-  if (g.done) return `Erreicht${g.doneAt ? ' am ' + fmtShort(g.doneAt) : ''} 🎉`;
+  if (g.done) return `Erreicht${g.doneAt ? ' am ' + fmtShort(g.doneAt) : ''}`;
   const parts = [];
+  if (g.from) parts.push(`von ${esc(g.from)}`);
   if (g.kind === 'zahl' && g.target > 0) {
     const rest = g.target - (g.current || 0);
-    parts.push(rest > 0 ? `Noch ${num(rest)} ${esc(g.unit || '')} 💪` : 'Wert erreicht – abhaken! 🎉');
+    parts.push(rest > 0 ? `Noch ${num(rest)} ${esc(g.unit || '')}` : 'Wert erreicht – abhaken');
   } else if (g.kind === 'schritte' && g.steps?.length) {
     parts.push(`${g.steps.filter(s => s.done).length} von ${g.steps.length} Schritten`);
   }
-  const dl = deadlineText(g);
-  if (dl) parts.push(dl);
-  if (!parts.length) parts.push(g.note ? esc(g.note.split('\n')[0]) : 'Ohne Frist – in deinem Tempo');
+  const late = lateText(g);
+  if (late) parts.push(late);
+  else if (g.horizon === 'woche' && g.deadline) parts.push(`bis ${fmtLong(g.deadline).split(',')[0]}`);
+  else if (g.horizon === 'monat' && g.deadline) parts.push(`noch ${Math.max(0, daysUntil(g.deadline)) + 1} Tage`);
+  if (!parts.length) parts.push(g.note ? esc(g.note.split('\n')[0]) : hName(g.horizon));
   return parts.join(' · ');
 }
 
-const sortOpen = (a, b) => (a.deadline || '9999') < (b.deadline || '9999') ? -1 : (a.deadline || '9999') > (b.deadline || '9999') ? 1 : a.createdAt - b.createdAt;
-const sortDone = (a, b) => (b.doneAt || '').localeCompare(a.doneAt || '');
-
 export function renderGoals(el) {
-  const open = db.goals.filter(g => !g.done).sort(sortOpen);
-  const done = db.goals.filter(g => g.done).sort(sortDone);
-  const total = db.goals.length;
+  const h = db.ui.horizon || 'tag';
+  const all = db.goals.filter(g => inHorizon(g, h));
+  const open = all.filter(g => !g.done);
+  const done = all.filter(g => g.done).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
+  const total = all.length;
   const pct = total ? Math.round(done.length / total * 100) : 0;
   const next = open[0];
   const [q, author] = quoteOfDay(quoteOffset);
-  const f = db.ui.filter;
-  const shown = f === 'offen' ? open : f === 'erreicht' ? done : [...open, ...done];
-
-  let nextSub = 'Setz dir dein erstes Ziel ✨';
-  if (next) nextSub = next.kind === 'zahl' && next.target > 0 ? `Noch ${num(next.target - (next.current || 0))} ${esc(next.unit || '')}` : (next.deadline ? deadlineText(next) : 'Ohne Frist');
-  else if (total) nextSub = 'Alles erreicht – neues Ziel? 👑';
+  const counts = Object.fromEntries(HORIZONS.map(([k]) => [k, db.goals.filter(g => inHorizon(g, k) && !g.done).length]));
+  const label = { tag: 'heute', woche: 'diese Woche', monat: 'diesen Monat', leben: 'im Leben' }[h];
 
   el.innerHTML = `
     <header class="head">
-      <div><h1><span class="em">🎯</span>Meine Ziele</h1><p>Schritt für Schritt zum Ziel ✨</p></div>
+      <div><h1>Meine Ziele</h1><p>${fmtLong(todayIso())}</p></div>
+      <button class="icon-btn" id="family" aria-label="Familie">${ICON.people}</button>
     </header>
+
+    <div class="seg horizons">
+      ${HORIZONS.map(([k, t]) => `<button class="${h === k ? 'on' : ''}" data-h="${k}">${t}${counts[k] ? `<small>${counts[k]}</small>` : ''}</button>`).join('')}
+    </div>
 
     <section class="hero">
       <div class="hero-top">
         <div>
-          <div class="label">Ziele erreicht</div>
+          <div class="label">Erreicht</div>
           <div class="well"><b>${done.length}</b><span>/ ${total}</span></div>
         </div>
         <div class="next">
           <div class="label">Nächstes Ziel</div>
-          <div class="big">${next ? `<span class="em">${next.emoji}</span><span class="t">${esc(next.title)}</span>` : '<span class="t">Leg los</span>'}</div>
-          <div class="sub">${nextSub}</div>
+          <div class="big"><span class="t">${next ? esc(next.title) : total ? 'Alles geschafft' : 'Noch frei'}</span></div>
+          <div class="sub">${next ? hName(next.horizon) : total ? 'Stark gemacht' : 'Tippe auf + für ein Ziel'}</div>
         </div>
       </div>
       <div class="bar"><i data-w="${pct}%"></i></div>
-      <div class="hero-foot"><span>${open.length ? `Noch ${open.length} ${open.length === 1 ? 'Ziel' : 'Ziele'} offen` : total ? 'Alle Ziele erreicht 🎉' : 'Noch keine Ziele'}</span><span>Gesamt: ${pct} %</span></div>
+      <div class="hero-foot"><span>${open.length ? `Noch ${open.length} offen ${label}` : total ? `Alles erreicht ${label}` : `Keine Ziele ${label}`}</span><span>${pct} %</span></div>
     </section>
 
     <button class="card quote" id="quote">
-      <span class="em">💬</span>
-      <span><q>${esc(q)}</q><small>${author ? '– ' + esc(author) + ' · ' : ''}Tippen für den nächsten Spruch</small></span>
+      <span class="qi">${ICON.quote}</span>
+      <span><q>${esc(q)}</q><small>${author ? esc(author) : 'Tippen für den nächsten Spruch'}</small></span>
     </button>
 
-    <div class="section"><h2>✅ Checkliste</h2></div>
-    <div class="chips">
-      ${['offen', 'erreicht', 'alle'].map(k => `<button class="chip ${f === k ? 'on' : ''}" data-filter="${k}">${k[0].toUpperCase() + k.slice(1)} <small>${k === 'offen' ? open.length : k === 'erreicht' ? done.length : total}</small></button>`).join('')}
+    <div class="section"><h2>Checkliste</h2><span class="section-sub">${hName(h)}e</span></div>
+    <div class="list" id="goal-list">
+      ${open.map(g => goalCard(g, next && g.id === next.id)).join('')}
+      ${!open.length ? emptyState(h, total) : ''}
     </div>
-
-    <div class="list">
-      ${shown.length ? shown.map(g => `
-        <div class="card goal ${g.done ? 'done' : ''} ${next && g.id === next.id && f !== 'erreicht' ? 'focus' : ''}" data-goal="${g.id}" role="button">
-          <span class="em">${g.emoji}</span>
-          <div class="body">
-            <div class="title">${esc(g.title)}</div>
-            <div class="meta">${metaText(g)}</div>
-            ${hasBar(g) ? `<div class="bar sm"><i data-w="${Math.round(progress(g) * 100)}%"></i></div>` : ''}
-          </div>
-          <button class="check ${g.done ? 'on' : ''}" data-check="${g.id}" aria-label="Abhaken">${ICON.check}</button>
-        </div>`).join('') : emptyState(f, total)}
-    </div>`;
+    ${done.length ? `<div class="section small"><h2>Erledigt</h2><span class="section-sub">${done.length}</span></div>
+      <div class="list">${done.map(g => goalCard(g, false)).join('')}</div>` : ''}`;
 
   el.querySelector('#quote').onclick = () => { quoteOffset++; renderGoals(el); };
-  el.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { db.ui.filter = b.dataset.filter; save(); renderGoals(el); });
+  el.querySelector('#family').onclick = () => openFamily(() => renderGoals(el));
+  el.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { db.ui.horizon = b.dataset.h; save(); renderGoals(el); });
   el.querySelectorAll('[data-goal]').forEach(c => c.onclick = e => {
     if (e.target.closest('[data-check]')) return;
     editGoal(db.goals.find(g => g.id === c.dataset.goal), () => renderGoals(el));
   });
   el.querySelectorAll('[data-check]').forEach(b => b.onclick = () => {
     const g = db.goals.find(x => x.id === b.dataset.check);
+    const card = b.closest('.goal');
     setDone(g, !g.done);
-    renderGoals(el);
+    if (g.done) {
+      b.classList.add('on', 'draw');
+      card.classList.add('completing');
+      setTimeout(() => renderGoals(el), 650);
+    } else renderGoals(el);
   });
-  requestAnimationFrame(() => requestAnimationFrame(() => el.querySelectorAll(".bar i[data-w]").forEach(i => { i.style.width = i.dataset.w; })));
+  requestAnimationFrame(() => requestAnimationFrame(() => el.querySelectorAll('.bar i[data-w]').forEach(i => { i.style.width = i.dataset.w; })));
 }
 
-function emptyState(f, total) {
-  if (!total) return `<div class="card empty"><span class="em">🌱</span><b>Noch keine Ziele</b>Tippe unten auf <b style="display:inline;color:var(--accent)">+</b> und schreib dein erstes Ziel auf.</div>`;
-  if (f === 'offen') return `<div class="card empty"><span class="em">👑</span><b>Alles erledigt!</b>Du hast alle Ziele erreicht. Zeit für ein neues?</div>`;
-  return `<div class="card empty"><span class="em">🚀</span><b>Noch nichts abgehakt</b>Dein erster Haken kommt bestimmt!</div>`;
+function goalCard(g, focus) {
+  return `
+    <div class="card goal ${g.done ? 'done' : ''} ${focus ? 'focus' : ''}" data-goal="${g.id}" role="button">
+      ${tile(g.icon)}
+      <div class="body">
+        <div class="title">${esc(g.title)}</div>
+        <div class="meta">${metaText(g)}</div>
+        ${hasBar(g) && !g.done ? `<div class="bar sm"><i data-w="${Math.round(progress(g) * 100)}%"></i></div>` : ''}
+      </div>
+      <button class="check ${g.done ? 'on' : ''}" data-check="${g.id}" aria-label="Abhaken">${ICON.check}</button>
+    </div>`;
+}
+
+function emptyState(h, total) {
+  if (total) return `<div class="card empty"><b>Alles erledigt</b>Für ${{ tag: 'heute', woche: 'diese Woche', monat: 'diesen Monat', leben: 'dein Leben' }[h]} ist alles abgehakt.</div>`;
+  return `<div class="card empty"><b>Noch keine ${hName(h)}e</b>Tippe unten auf das Plus.<br><span class="tip-inline">Tipp: Fang mit dem schwersten Ziel an – danach wird es immer leichter.</span></div>`;
 }
 
 export function setDone(g, done) {
@@ -122,9 +139,9 @@ export function setDone(g, done) {
   g.doneAt = done ? todayIso() : null;
   save();
   if (done) {
-    confetti();
+    haptic();
     const [q, a] = randomQuote();
-    toast(CELEBRATE[Math.floor(Math.random() * CELEBRATE.length)], `„${q}“${a ? ' – ' + a : ''}`, 4200);
+    toast('Ziel erreicht', `„${q}“${a ? ' – ' + a : ''}`, 3800);
   }
 }
 
@@ -132,9 +149,10 @@ export function newGoal(onDone) { editGoal(null, onDone); }
 
 export function editGoal(goal, onDone) {
   const isNew = !goal;
-  const d = goal ? structuredClone(goal) : { id: uid(), title: '', emoji: '🎯', kind: 'einfach', target: '', current: '', unit: '€', steps: [], deadline: null, note: '', done: false, createdAt: Date.now() };
+  const d = goal ? structuredClone(goal) : { id: uid(), title: '', icon: 'target', horizon: db.ui.horizon || 'tag', kind: 'einfach', target: '', current: '', unit: '€', steps: [], deadline: null, note: '', done: false, createdAt: Date.now() };
   if (!d.steps) d.steps = [];
-  let withDate = !!d.deadline;
+  if (!d.horizon) d.horizon = 'leben';
+  const origHorizon = d.horizon;
 
   const { sheet, close } = openSheet(`<div id="goal-form"></div>`, { onClose: onDone });
   const root = sheet.querySelector('#goal-form');
@@ -142,11 +160,14 @@ export function editGoal(goal, onDone) {
   const draw = () => {
     root.innerHTML = `
       <div class="sheet-h"><h3>${isNew ? 'Neues Ziel' : 'Ziel bearbeiten'}</h3><button class="icon-btn" data-x aria-label="Schließen">${ICON.close}</button></div>
-      <div class="field"><label>Symbol</label><div class="emojis">${EMOJIS.map(e => `<button class="${e === d.emoji ? 'on' : ''}" data-emoji="${e}">${e}</button>`).join('')}</div></div>
       <div class="field"><label>Was ist dein Ziel?</label><input class="inp" id="g-title" maxlength="80" placeholder="z. B. 1.000 € sparen" value="${esc(d.title)}"></div>
-      <div class="field"><label>Art des Ziels</label>
-        <div class="seg">${[['einfach', 'Einfach'], ['zahl', 'Mit Zahl'], ['schritte', 'Mit Schritten']].map(([k, t]) => `<button class="${d.kind === k ? 'on' : ''}" data-kind="${k}">${t}</button>`).join('')}</div>
-        <div class="hint">${d.kind === 'zahl' ? 'Für Ziele wie Sparen, Kilometer, Seiten – mit Fortschrittsbalken.' : d.kind === 'schritte' ? 'Teil dein Ziel in kleine Schritte auf und hake sie einzeln ab.' : 'Einfach abhaken, wenn du es geschafft hast.'}</div>
+      <div class="field"><label>Bis wann?</label>
+        <div class="seg">${HORIZONS.map(([k, , long]) => `<button class="${d.horizon === k ? 'on' : ''}" data-hz="${k}">${long.replace('ziel', '')}</button>`).join('')}</div>
+        <div class="hint">${{ tag: 'Ein Tagesziel – bis heute Abend.', woche: 'Ein Wochenziel – bis Sonntag.', monat: 'Ein Monatsziel – bis Monatsende.', leben: 'Ein Lebensziel – ohne Frist, in deinem Tempo.' }[d.horizon]}</div>
+      </div>
+      <div class="field"><label>Symbol</label><div class="icons">${Object.keys(GOAL_ICONS).map(k => `<button class="${k === d.icon ? 'on' : ''}" data-icon="${k}" aria-label="${k}">${tile(k, 44)}</button>`).join('')}</div></div>
+      <div class="field"><label>Art</label>
+        <div class="seg">${[['einfach', 'Abhaken'], ['zahl', 'Mit Zahl'], ['schritte', 'Mit Schritten']].map(([k, t]) => `<button class="${d.kind === k ? 'on' : ''}" data-kind="${k}">${t}</button>`).join('')}</div>
       </div>
       ${d.kind === 'zahl' ? `
         <div class="field row">
@@ -155,21 +176,16 @@ export function editGoal(goal, onDone) {
         </div>
         <div class="field"><label>Aktueller Stand</label>
           <div class="stepper"><button data-add="-1">−</button><input class="inp" id="g-current" type="number" inputmode="decimal" placeholder="0" value="${esc(d.current)}"><button data-add="1">+</button></div>
-          <div class="hint">Trag hier ein, wie weit du schon bist.</div>
         </div>` : ''}
       ${d.kind === 'schritte' ? `
         <div class="field"><label>Schritte</label>
-          <div class="steps">${d.steps.map((s, i) => `<div class="step ${s.done ? 'done' : ''}"><button class="check ${s.done ? 'on' : ''}" data-step="${i}">${ICON.check}</button><span>${esc(s.text)}</span><button class="x" data-del-step="${i}" aria-label="Entfernen">×</button></div>`).join('')}</div>
-          <div class="add-step"><input class="inp" id="g-step" maxlength="80" placeholder="Neuer Schritt …"><button data-add-step aria-label="Schritt hinzufügen">+</button></div>
+          <div class="steps">${d.steps.map((s, i) => `<div class="step ${s.done ? 'done' : ''}"><button class="check ${s.done ? 'on' : ''}" data-step="${i}">${ICON.check}</button><span>${esc(s.text)}</span><button class="x" data-del-step="${i}" aria-label="Entfernen">${ICON.close}</button></div>`).join('')}</div>
+          <div class="add-step"><input class="inp" id="g-step" maxlength="80" placeholder="Neuer Schritt"><button data-add-step aria-label="Schritt hinzufügen">${ICON.plus}</button></div>
         </div>` : ''}
-      <div class="field"><label>Bis wann? (freiwillig)</label>
-        <div class="seg"><button class="${!withDate ? 'on' : ''}" data-date="0">Ohne Frist</button><button class="${withDate ? 'on' : ''}" data-date="1">Mit Datum</button></div>
-        ${withDate ? `<input class="inp" id="g-deadline" type="date" style="margin-top:10px" value="${d.deadline || ''}">` : ''}
-      </div>
-      <div class="field"><label>Notiz / Warum ist es dir wichtig? (freiwillig)</label><textarea class="inp" id="g-note" maxlength="500" placeholder="Mein Warum …">${esc(d.note)}</textarea></div>
+      <div class="field"><label>Notiz (freiwillig)</label><textarea class="inp" id="g-note" maxlength="500" placeholder="Warum ist es dir wichtig?">${esc(d.note)}</textarea></div>
       <div class="btns">
         <button class="btn" data-save>${isNew ? 'Ziel speichern' : 'Änderungen speichern'}</button>
-        ${!isNew ? `<button class="btn ghost" data-toggle>${d.done ? 'Wieder als offen markieren' : 'Als erreicht abhaken ✅'}</button><button class="btn danger" data-delete>Ziel löschen</button>` : ''}
+        ${!isNew ? `<button class="btn ghost" data-toggle>${d.done ? 'Wieder als offen markieren' : 'Als erreicht abhaken'}</button><button class="btn danger" data-delete>Ziel löschen</button>` : ''}
       </div>`;
     bind();
   };
@@ -183,26 +199,19 @@ export function editGoal(goal, onDone) {
       d.unit = v('g-unit') ?? d.unit;
       d.current = v('g-current') ?? d.current;
     }
-    if (withDate) d.deadline = v('g-deadline') || d.deadline || null;
   };
 
   const bind = () => {
     const on = (sel, fn) => root.querySelectorAll(sel).forEach(b => b.onclick = e => { e.preventDefault(); read(); fn(b); });
     on('[data-x]', () => close());
-    on('[data-emoji]', b => { d.emoji = b.dataset.emoji; draw(); });
+    on('[data-icon]', b => { d.icon = b.dataset.icon; root.querySelectorAll('[data-icon]').forEach(x => x.classList.toggle('on', x === b)); });
+    on('[data-hz]', b => { d.horizon = b.dataset.hz; draw(); });
     on('[data-kind]', b => { d.kind = b.dataset.kind; draw(); });
-    on('[data-date]', b => {
-      withDate = b.dataset.date === '1';
-      if (withDate && !d.deadline) { const t = new Date(); t.setMonth(t.getMonth() + 1); d.deadline = iso(t); }
-      if (!withDate) d.deadline = null;
-      draw();
-    });
     on('[data-add]', b => { d.current = String(Math.max(0, (parseFloat(d.current) || 0) + Number(b.dataset.add))); root.querySelector('#g-current').value = d.current; });
     on('[data-step]', b => { const s = d.steps[b.dataset.step]; s.done = !s.done; draw(); });
     on('[data-del-step]', b => { d.steps.splice(Number(b.dataset.delStep), 1); draw(); });
     const addStep = () => {
-      const i = root.querySelector('#g-step');
-      const t = i.value.trim();
+      const t = root.querySelector('#g-step').value.trim();
       if (!t) return;
       d.steps.push({ id: uid(), text: t, done: false });
       draw();
@@ -211,20 +220,18 @@ export function editGoal(goal, onDone) {
     on('[data-add-step]', addStep);
     root.querySelector('#g-step')?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); read(); addStep(); } });
     on('[data-save]', () => {
-      if (!d.title) { toast('Bitte gib deinem Ziel einen Namen ✍️'); root.querySelector('#g-title').focus(); return; }
+      if (!d.title) { toast('Bitte gib deinem Ziel einen Namen'); root.querySelector('#g-title').focus(); return; }
+      if (isNew || d.horizon !== origHorizon || !d.deadline) d.deadline = deadlineFor(d.horizon);
       const g = normalize(d);
-      const wasDone = goal?.done;
-      // Automatisch abhaken, wenn der Wert oder alle Schritte erreicht sind
       const reached = !g.done && ((g.kind === 'zahl' && g.target > 0 && g.current >= g.target) || (g.kind === 'schritte' && g.steps.length && g.steps.every(s => s.done)));
       if (isNew) db.goals.push(g); else Object.assign(goal, g);
-      const target = isNew ? g : goal;
+      db.ui.horizon = g.horizon;
       save();
       close();
-      if (reached && !wasDone) setDone(target, true);
-      else toast(isNew ? 'Ziel gespeichert 🎯' : 'Gespeichert ✓', isNew ? '„' + randomQuote()[0] + '“' : '');
-      onDone?.();
+      if (reached && !goal?.done) setDone(isNew ? g : goal, true);
+      else toast(isNew ? 'Ziel gespeichert' : 'Gespeichert');
     });
-    on('[data-toggle]', () => { const g = normalize(d); Object.assign(goal, g); save(); close(); setDone(goal, !goal.done); onDone?.(); });
+    on('[data-toggle]', () => { Object.assign(goal, normalize(d)); save(); close(); setDone(goal, !goal.done); onDone?.(); });
     on('[data-delete]', async () => {
       if (await confirmSheet(`„${goal.title}“ wirklich löschen?`)) {
         db.goals = db.goals.filter(x => x.id !== goal.id); save(); toast('Ziel gelöscht'); onDone?.();
@@ -243,10 +250,82 @@ function normalize(d) {
     target: d.kind === 'zahl' ? Math.max(0, parseFloat(d.target) || 0) : 0,
     current: d.kind === 'zahl' ? Math.max(0, parseFloat(d.current) || 0) : 0,
     unit: (d.unit || '').trim(),
-    steps: d.kind === 'schritte' ? d.steps : d.steps || [],
-    deadline: d.deadline || null,
+    steps: d.steps || [],
     note: (d.note || '').trim(),
   };
 }
 
-export { closeSheet };
+// ---------- Familie: Ziele schicken & empfangen ----------
+// Ein Ziel wird als Link/Code verschickt (z. B. per WhatsApp). Kein Konto, kein Server nötig.
+const enc = obj => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(obj)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const dec = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+const appUrl = () => location.origin + location.pathname;
+
+export function parseShared(text) {
+  const m = String(text || '').match(/ziel=([A-Za-z0-9_-]{8,})/);
+  if (!m) return null;
+  try {
+    const o = dec(m[1]);
+    if (!o.t) return null;
+    return { title: String(o.t).slice(0, 80), horizon: HORIZONS.some(x => x[0] === o.h) ? o.h : 'tag', icon: GOAL_ICONS[o.i] ? o.i : 'target', from: String(o.f || '').slice(0, 30), note: String(o.n || '').slice(0, 300) };
+  } catch { return null; }
+}
+
+export function acceptShared(s, onDone) {
+  const { sheet, close } = openSheet(`
+    <div class="sheet-h"><h3>${s.from ? esc(s.from) + ' hat dir ein Ziel geschickt' : 'Neues Ziel erhalten'}</h3></div>
+    <div class="card goal" style="margin-bottom:14px">${tile(s.icon)}<div class="body"><div class="title">${esc(s.title)}</div><div class="meta">${hName(s.horizon)}${s.note ? ' · ' + esc(s.note) : ''}</div></div></div>
+    <div class="btns"><button class="btn" data-yes>Zu meinen Zielen hinzufügen</button><button class="btn ghost" data-close>Nicht jetzt</button></div>`, { onClose: onDone });
+  sheet.querySelector('[data-yes]').onclick = () => {
+    db.goals.push({ id: uid(), title: s.title, icon: s.icon, horizon: s.horizon, kind: 'einfach', target: 0, current: 0, unit: '', steps: [], deadline: deadlineFor(s.horizon), note: s.note, from: s.from, done: false, createdAt: Date.now() });
+    db.ui.horizon = s.horizon; db.ui.tab = 'ziele';
+    save(); close(); toast('Ziel hinzugefügt', s.from ? `von ${s.from}` : '');
+  };
+}
+
+function openFamily(onDone) {
+  const { sheet, close } = openSheet(`
+    <div class="sheet-h"><h3>Familie</h3><button class="icon-btn" data-close aria-label="Schließen">${ICON.close}</button></div>
+    <p class="hint" style="margin:-6px 0 16px;font-size:14px">Schick jemandem ein Ziel – zum Beispiel ein Tagesziel für dein Kind. Es kommt als Nachricht an und wird mit einem Tippen übernommen.</p>
+    <button class="card settings-item" data-send><span class="si">${ICON.send}</span><div><b>Ziel verschicken</b><small>Per WhatsApp, SMS oder Mail</small></div></button>
+    <button class="card settings-item" data-receive><span class="si">${ICON.inbox}</span><div><b>Erhaltenes Ziel einfügen</b><small>Nachricht kopieren und hier einfügen</small></div></button>`, { onClose: onDone });
+  sheet.querySelector('[data-send]').onclick = () => { close(); sendGoal(onDone); };
+  sheet.querySelector('[data-receive]').onclick = () => { close(); receiveGoal(onDone); };
+}
+
+function sendGoal(onDone) {
+  const d = { title: '', horizon: 'tag', icon: 'target', note: '' };
+  const { sheet, close } = openSheet(`
+    <div class="sheet-h"><h3>Ziel verschicken</h3><button class="icon-btn" data-close aria-label="Schließen">${ICON.close}</button></div>
+    <div class="field"><label>Dein Name</label><input class="inp" id="s-from" maxlength="30" placeholder="z. B. Mama" value="${esc(db.ui.name || '')}"></div>
+    <div class="field"><label>Welches Ziel?</label><input class="inp" id="s-title" maxlength="80" placeholder="z. B. Zimmer aufräumen"></div>
+    <div class="field"><label>Bis wann?</label><div class="seg">${HORIZONS.map(([k, , long]) => `<button class="${k === 'tag' ? 'on' : ''}" data-hz="${k}">${long.replace('ziel', '')}</button>`).join('')}</div></div>
+    <div class="field"><label>Notiz (freiwillig)</label><input class="inp" id="s-note" maxlength="120" placeholder="z. B. Du schaffst das!"></div>
+    <button class="btn" data-share>Verschicken</button>`, { onClose: onDone });
+  sheet.querySelectorAll('[data-hz]').forEach(b => b.onclick = () => { d.horizon = b.dataset.hz; sheet.querySelectorAll('[data-hz]').forEach(x => x.classList.toggle('on', x === b)); });
+  sheet.querySelector('[data-share]').onclick = async () => {
+    const from = sheet.querySelector('#s-from').value.trim();
+    const title = sheet.querySelector('#s-title').value.trim();
+    if (!title) { toast('Bitte schreib ein Ziel rein'); return; }
+    db.ui.name = from; save();
+    const link = `${appUrl()}#ziel=${enc({ t: title, h: d.horizon, i: d.icon, f: from, n: sheet.querySelector('#s-note').value.trim() })}`;
+    const text = `${from || 'Jemand'} hat dir ein ${hName(d.horizon)} geschickt: „${title}“\n\nÖffne den Link oder kopiere diese Nachricht und füge sie in „Ziel bedeuten“ unter Familie ein:\n${link}`;
+    try {
+      if (navigator.share) { await navigator.share({ text }); close(); toast('Ziel verschickt'); return; }
+    } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text); toast('Nachricht kopiert', 'Jetzt in WhatsApp einfügen und senden.'); close(); } catch { toast('Teilen nicht möglich'); }
+  };
+  setTimeout(() => sheet.querySelector(db.ui.name ? '#s-title' : '#s-from')?.focus(), 350);
+}
+
+function receiveGoal(onDone) {
+  const { sheet, close } = openSheet(`
+    <div class="sheet-h"><h3>Ziel einfügen</h3><button class="icon-btn" data-close aria-label="Schließen">${ICON.close}</button></div>
+    <div class="field"><label>Erhaltene Nachricht</label><textarea class="inp" id="r-text" placeholder="Nachricht hier einfügen (lange drücken → Einfügen)"></textarea></div>
+    <div class="btns"><button class="btn" data-ok>Ziel übernehmen</button></div>`, { onClose: onDone });
+  sheet.querySelector('[data-ok]').onclick = () => {
+    const s = parseShared(sheet.querySelector('#r-text').value);
+    if (!s) { toast('Kein Ziel gefunden', 'Bitte die ganze Nachricht einfügen.'); return; }
+    close(); acceptShared(s, onDone);
+  };
+}

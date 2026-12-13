@@ -18,7 +18,7 @@ function kw(d) { // ISO-Kalenderwoche
 // Termine + Ziel-Fristen eines Tages
 function itemsOn(date) {
   const evs = db.events.filter(e => e.date === date).sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
-  const goals = db.goals.filter(g => g.deadline === date && !g.done);
+  const goals = db.goals.filter(g => g.deadline === date && !g.done && g.horizon !== 'tag');
   return { evs, goals };
 }
 
@@ -28,7 +28,7 @@ export function renderCalendar(el) {
   const mode = db.ui.calMode;
   el.innerHTML = `
     <header class="head">
-      <div><h1><span class="em">📅</span>Kalender</h1><p>Deine wichtigen Termine im Blick</p></div>
+      <div><h1>Kalender</h1><p>Deine wichtigen Termine im Blick</p></div>
     </header>
     <div class="seg" style="margin-bottom:16px">
       <button class="${mode === 'monat' ? 'on' : ''}" data-mode="monat">Monat</button>
@@ -78,10 +78,10 @@ function renderMonth(el, rerender) {
       <button class="wday-add" data-add aria-label="Termin hinzufügen">${ICON.plus}</button></div>
     <div class="list">
       ${goals.map(g => `<button class="card ev" data-goal="${g.id}"><span class="stripe" style="background:#ff8fab"></span>
-        <div class="body"><div class="title">${g.emoji} ${esc(g.title)}</div><div class="meta">Ziel-Frist 🎯</div></div></button>`).join('')}
+        <div class="body"><div class="title">${esc(g.title)}</div><div class="meta">Ziel fällig</div></div></button>`).join('')}
       ${evs.map(e => `<button class="card ev" data-ev="${e.id}"><span class="stripe" style="background:${e.color}"></span>
         <div class="body"><div class="title">${esc(e.title)}</div><div class="meta">${e.time ? e.time + ' Uhr' : 'Ganztägig'}${e.note ? ' · ' + esc(e.note.split('\n')[0]) : ''}</div></div></button>`).join('')}
-      ${!goals.length && !evs.length ? `<div class="card empty" style="padding:24px"><span class="em" style="font-size:34px">🗓️</span>Keine Termine an diesem Tag.<br>Tippe auf <b style="display:inline;color:var(--accent)">+</b>, um einen einzutragen.</div>` : ''}
+      ${!goals.length && !evs.length ? `<div class="card empty" style="padding:24px">Keine Termine an diesem Tag.</div>` : ''}
     </div>`;
 
   // Wischen links/rechts für den Monat
@@ -141,7 +141,7 @@ function renderWeek(el, rerender) {
         return `<div class="card wday ${s === today ? 'is-today' : ''}">
           <div class="wday-h"><b>${WD_LONG[d.getDay()]}<small>${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${s === today ? ' · Heute' : ''}</small></b>
             <button class="wday-add" data-add-day="${s}" aria-label="Termin hinzufügen">${ICON.plus}</button></div>
-          <div class="wday-list">${goals.map(g => `<button class="pill" data-goal="${g.id}"><i style="background:#ff8fab"></i><span>${g.emoji} ${esc(g.title)}</span><small>Frist</small></button>`).join('')}${evs.map(e => `<button class="pill" data-ev="${e.id}"><i style="background:${e.color}"></i><span>${esc(e.title)}</span><small>${e.time || ''}</small></button>`).join('')}</div>
+          <div class="wday-list">${goals.map(g => `<button class="pill" data-goal="${g.id}"><i style="background:#ff8fab"></i><span>${esc(g.title)}</span><small>Ziel</small></button>`).join('')}${evs.map(e => `<button class="pill" data-ev="${e.id}"><i style="background:${e.color}"></i><span>${esc(e.title)}</span><small>${e.time || ''}</small></button>`).join('')}</div>
         </div>`;
       }).join('')}
     </div>`;
@@ -183,13 +183,13 @@ function editEvent(ev, onDone, date) {
     d.date = sheet.querySelector('#e-date').value || d.date;
     d.time = sheet.querySelector('#e-time').value;
     d.note = sheet.querySelector('#e-note').value.trim();
-    if (!d.title) { toast('Bitte gib dem Termin einen Namen ✍️'); return; }
+    if (!d.title) { toast('Bitte gib dem Termin einen Namen'); return; }
     if (isNew) db.events.push(d); else Object.assign(ev, d);
     sel = d.date;
     const dd = parse(d.date);
     view = { y: dd.getFullYear(), m: dd.getMonth() };
     if (db.ui.calMode === 'woche') weekStart = mondayOf(dd);
-    save(); close(); toast(isNew ? 'Termin eingetragen 📅' : 'Gespeichert ✓');
+    save(); close(); toast(isNew ? 'Termin eingetragen' : 'Gespeichert');
   };
   sheet.querySelector('[data-delete]')?.addEventListener('click', async () => {
     if (await confirmSheet(`„${ev.title}“ löschen?`)) { db.events = db.events.filter(x => x.id !== ev.id); save(); toast('Termin gelöscht'); onDone?.(); }

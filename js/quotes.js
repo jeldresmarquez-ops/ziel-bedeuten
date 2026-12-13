@@ -38,11 +38,6 @@ export const QUOTES = [
   ['Ein Jahr von heute wirst du dir wünschen, heute angefangen zu haben.'],
 ];
 
-export const CELEBRATE = [
-  'Geschafft! 🎉', 'Ziel erreicht! 🏆', 'Stark gemacht! 💪', 'Wie ein Champion! 👑',
-  'Du hast es durchgezogen! 🔥', 'Wieder ein Haken mehr! ✅',
-];
-
 export function quoteOfDay(offset = 0) {
   const d = new Date();
   const day = Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 864e5);

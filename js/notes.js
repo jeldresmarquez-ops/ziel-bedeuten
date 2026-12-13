@@ -10,17 +10,17 @@ export function renderNotes(el) {
     .sort((a, b) => (b.pinned - a.pinned) || b.updatedAt - a.updatedAt);
   el.innerHTML = `
     <header class="head">
-      <div><h1><span class="em">📝</span>Notizen</h1><p>Gedanken, Ideen &amp; Pläne festhalten</p></div>
+      <div><h1>Notizen</h1><p>Gedanken, Ideen &amp; Pläne festhalten</p></div>
     </header>
     <label class="card search">${ICON.search}<input id="n-search" type="search" placeholder="Notizen durchsuchen" value="${esc(query)}"></label>
     ${list.length ? `<div class="notes">${list.map(n => `
       <button class="card note" data-note="${n.id}" style="border-top-color:${n.color}">
-        ${n.pinned ? '<span class="pin">📌</span>' : ''}
+        ${n.pinned ? `<span class="pin">${ICON.pin}</span>` : ''}
         ${n.title ? `<h4>${esc(n.title)}</h4>` : ''}
         <p>${esc(n.body) || '<i style="color:var(--dim)">Leer</i>'}</p>
         <small>${fmtShort(isoOf(n.updatedAt))}</small>
       </button>`).join('')}</div>`
-    : `<div class="card empty"><span class="em">${q ? '🔍' : '🗒️'}</span><b>${q ? 'Nichts gefunden' : 'Noch keine Notizen'}</b>${q ? 'Versuch ein anderes Wort.' : 'Tippe unten auf <b style="display:inline;color:var(--accent)">+</b> für deine erste Notiz.'}</div>`}`;
+    : `<div class="card empty"><b>${q ? 'Nichts gefunden' : 'Noch keine Notizen'}</b>${q ? 'Versuch ein anderes Wort.' : 'Tippe unten auf das Plus für deine erste Notiz.'}</div>`}`;
   const s = el.querySelector('#n-search');
   s.oninput = () => { query = s.value; const pos = s.selectionStart; renderNotes(el); const n = el.querySelector('#n-search'); n.focus(); n.setSelectionRange(pos, pos); };
   el.querySelectorAll('[data-note]').forEach(b => b.onclick = () => editNote(db.notes.find(n => n.id === b.dataset.note), () => renderNotes(el)));
@@ -45,7 +45,7 @@ function editNote(note, onDone) {
     <input class="note-title" id="n-title" maxlength="100" placeholder="Titel" value="${esc(note.title)}">
     <textarea class="note-body" id="n-body" placeholder="Schreib etwas …">${esc(note.body)}</textarea>
     <div class="row" style="margin-top:12px">
-      <button class="btn ghost" data-pin>${note.pinned ? '📌 Lösen' : '📌 Anheften'}</button>
+      <button class="btn ghost" data-pin>${note.pinned ? 'Lösen' : 'Anheften'}</button>
       <button class="btn danger" data-delete>Löschen</button>
     </div>
     <div class="hint" style="text-align:center">Wird automatisch gespeichert</div>`,
@@ -70,9 +70,9 @@ function editNote(note, onDone) {
   });
   sheet.querySelector('[data-pin]').onclick = e => {
     note.pinned = !note.pinned;
-    e.currentTarget.textContent = note.pinned ? '📌 Lösen' : '📌 Anheften';
+    e.currentTarget.textContent = note.pinned ? 'Lösen' : 'Anheften';
     if (stored) save();
-    toast(note.pinned ? 'Angeheftet 📌' : 'Nicht mehr angeheftet');
+    toast(note.pinned ? 'Angeheftet' : 'Nicht mehr angeheftet');
   };
   sheet.querySelector('[data-delete]').onclick = async () => {
     if (!stored) { close(); return; }
