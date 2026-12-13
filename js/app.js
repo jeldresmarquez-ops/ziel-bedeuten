@@ -2,11 +2,14 @@ import { db, save, replaceAll, todayIso } from './store.js';
 import { ICON, esc, openSheet, closeSheet, toast, confirmSheet } from './ui.js';
 import { renderGoals, newGoal, parseShared, acceptShared } from './goals.js';
 import { quoteOfDay } from './quotes.js';
+import { applyTheme, ACCENTS, BACKGROUNDS, DEFAULT_THEME } from './theme.js';
+
+applyTheme(db.ui.theme);
 import { renderCalendar, newEvent } from './calendar.js';
 import { renderNotes, newNote } from './notes.js';
 
 // Muss zur VERSION in sw.js passen (bei jedem Update beide erhöhen).
-export const VERSION = 'zb-v1.0.0';
+export const VERSION = 'zb-v1.1.0';
 
 const TABS = [
   { id: 'ziele', label: 'Ziele', icon: ICON.target, render: renderGoals, add: newGoal },
@@ -36,32 +39,54 @@ function markTab() {
   if (on && ind) { ind.style.width = on.offsetWidth + 'px'; ind.style.transform = `translateX(${on.offsetLeft}px)`; }
 }
 
+let busy = false;
 function go(id) {
   if (db.ui.tab === id) { scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (busy) return;
   const from = TABS.findIndex(t => t.id === db.ui.tab);
   const to = TABS.findIndex(t => t.id === id);
+  const dir = to > from ? 'r' : 'l';
+  // Alte Seite als Bild-Kopie stehen lassen und wegschieben, neue Seite schiebt sich darüber
+  const ghost = app.cloneNode(true);
+  ghost.removeAttribute('id');
+  ghost.className = 'ghost out-' + (dir === 'r' ? 'l' : 'r');
+  ghost.style.top = -scrollY + 'px';
+  document.body.insertBefore(ghost, app);
+  busy = true;
+  setTimeout(() => { ghost.remove(); busy = false; }, 800);
   db.ui.tab = id; save();
   scrollTo(0, 0);
-  render(to > from ? 'r' : 'l');
+  render(dir);
 }
 
 function render(dir) {
   const t = current();
   markTab();
   t.render(app);
+  app.classList.remove('enter-r', 'enter-l');
   if (dir) {
-    app.classList.remove('enter-r', 'enter-l');
     void app.offsetWidth; // Animation neu starten
     app.classList.add('enter-' + dir);
+    clearTimeout(render.t);
+    render.t = setTimeout(() => app.classList.remove('enter-r', 'enter-l'), 850); // Sicherheit: nie halb verschoben stehen bleiben
   }
 }
 
 // ---------- Einstellungen ----------
+const theme = () => ({ ...DEFAULT_THEME, ...(db.ui.theme || {}) });
 function renderMore(sheet) {
   const close = () => {};
   sheet.innerHTML = (`
     <header class="head"><div><h1>Mehr</h1><p>Sicherung, Updates &amp; Infos</p></div></header>
-    <div class="card about"><img src="icons/icon-192.png" alt="" width="56" height="56"><div><b>Ziel bedeuten</b><small>Version ${VERSION.replace('zb-v', '')}</small></div></div>
+    <div class="card about"><img src="icons/farben/${theme().icon}-192.png" data-app-icon="192" alt="" width="56" height="56"><div><b>Ziel bedeuten</b><small>Version ${VERSION.replace('zb-v', '')}</small></div></div>
+    <div class="section small"><h2>Design</h2></div>
+    <div class="card design">
+      <div class="field"><label>Knöpfe &amp; Akzente</label><div class="swatches">${Object.entries(ACCENTS).map(([k, a]) => `<button class="${theme().accent === k ? 'on' : ''}" data-accent="${k}" aria-label="${a.name}"><i style="background:${a.c}"></i><span>${a.name}</span></button>`).join('')}</div></div>
+      <div class="field"><label>Hintergrund</label><div class="bgs">${Object.entries(BACKGROUNDS).map(([k, b]) => `<button class="${theme().bg === k ? 'on' : ''}" data-bg="${k}"><i style="background:linear-gradient(135deg, ${b.v[5]}, ${b.v[0]} 70%)"><em style="background:${b.v[1]}"></em></i><span>${b.name}</span></button>`).join('')}</div></div>
+      <div class="field" style="margin-bottom:0"><label>App-Icon</label><div class="icon-pick">${Object.entries(ACCENTS).map(([k, a]) => `<button class="${theme().icon === k ? 'on' : ''}" data-icon-color="${k}" aria-label="${a.name}"><img src="icons/farben/${k}-192.png" alt=""></button>`).join('')}</div>
+        <div class="hint">Ändert das Icon in der App sofort. Das Symbol auf dem Home-Bildschirm legt das Handy beim Installieren fest – es bleibt, bis die App neu hinzugefügt wird.</div></div>
+    </div>
+    <div class="section small"><h2>Allgemein</h2></div>
     <button class="card settings-item" data-update><span class="si">${ICON.refresh}</span><div><b>Nach Updates suchen</b><small>Neue Funktionen holen</small></div></button>
     <button class="card settings-item" data-export><span class="si">${ICON.download}</span><div><b>Sicherung speichern</b><small>Alle Ziele, Termine &amp; Notizen als Datei</small></div></button>
     <label class="card settings-item" style="cursor:pointer"><span class="si">${ICON.upload}</span><div><b>Sicherung laden</b><small>Eine gespeicherte Datei wiederherstellen</small></div><input type="file" accept=".json,application/json" data-import hidden></label>
@@ -69,6 +94,12 @@ function renderMore(sheet) {
     <div class="card settings-item" style="cursor:default"><span class="si">${ICON.bulb}</span><div><b>Tipp</b><small>Fang immer mit dem schwersten Ziel an – danach wird jedes weitere leichter.</small></div></div>
     <button class="btn danger" data-wipe style="margin-top:6px">Alle Daten löschen</button>`);
 
+  const pick = (attr, key) => sheet.querySelectorAll(`[${attr}]`).forEach(b => b.onclick = () => {
+    db.ui.theme = { ...theme(), [key]: b.getAttribute(attr) };
+    save(); applyTheme(db.ui.theme);
+    sheet.querySelectorAll(`[${attr}]`).forEach(x => x.classList.toggle('on', x === b));
+  });
+  pick('data-accent', 'accent'); pick('data-bg', 'bg'); pick('data-icon-color', 'icon');
   sheet.querySelector('[data-update]').onclick = () => checkUpdate(close);
   sheet.querySelector('[data-export]').onclick = exportBackup;
   sheet.querySelector('[data-import]').onchange = async e => {

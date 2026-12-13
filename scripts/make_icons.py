@@ -41,7 +41,7 @@ def gradient_layer(size, c1, c2):
     return g
 
 
-def symbol(size, scale):
+def symbol(size, scale, pink=PINK, light=(255, 176, 198), hot=PINK_HOT, spark=(255, 214, 226)):
     """Fortschrittsring (3/4) + Haken + Funkeln, zentriert. scale = Anteil der Fläche."""
     layer = Image.new('RGBA', (size, size), (0, 0, 0, 0))
     c = size / 2
@@ -53,7 +53,7 @@ def symbol(size, scale):
     glow = Image.new('L', (size, size), 0)
     ImageDraw.Draw(glow).ellipse([c - r * 1.05, c - r * 1.05, c + r * 1.05, c + r * 1.05], outline=150, width=w)
     glow = glow.filter(ImageFilter.GaussianBlur(size * 0.04 * scale))
-    layer.paste(Image.new('RGBA', (size, size), PINK + (255,)), (0, 0), glow.point(lambda v: int(v * .55)))
+    layer.paste(Image.new('RGBA', (size, size), pink + (255,)), (0, 0), glow.point(lambda v: int(v * .55)))
 
     d = ImageDraw.Draw(layer)
     d.ellipse(box, outline=TRACK + (255,), width=w)
@@ -67,7 +67,7 @@ def symbol(size, scale):
         a = math.radians(ang)
         px, py = c + (r - w / 2) * math.cos(a), c + (r - w / 2) * math.sin(a)
         md.ellipse([px - w / 2, py - w / 2, px + w / 2, py + w / 2], fill=255)
-    layer.paste(gradient_layer(size, (255, 176, 198), PINK_HOT).convert('RGBA'), (0, 0), mask)
+    layer.paste(gradient_layer(size, light, hot).convert('RGBA'), (0, 0), mask)
 
     # Haken
     cm = Image.new('L', (size, size), 0)
@@ -84,13 +84,17 @@ def symbol(size, scale):
     sx, sy, sr = c + r * 1.02, c - r * 1.0, r * 0.2
     star = [(sx, sy - sr), (sx + sr * .25, sy - sr * .25), (sx + sr, sy), (sx + sr * .25, sy + sr * .25),
             (sx, sy + sr), (sx - sr * .25, sy + sr * .25), (sx - sr, sy), (sx - sr * .25, sy - sr * .25)]
-    d.polygon(star, fill=(255, 214, 226, 255))
+    d.polygon(star, fill=spark + (255,))
     return layer
 
 
-def make(scale, rounded):
-    img = background(S // 4).resize((S, S), Image.BICUBIC).convert('RGBA')
-    img.alpha_composite(symbol(S, scale))
+BG_SMALL = None
+
+def make(scale, rounded, **colors):
+    global BG_SMALL
+    if BG_SMALL is None: BG_SMALL = background(S // 4)
+    img = BG_SMALL.resize((S, S), Image.BICUBIC).convert('RGBA')
+    img.alpha_composite(symbol(S, scale, **colors))
     if rounded:
         m = Image.new('L', (S, S), 0)
         ImageDraw.Draw(m).rounded_rectangle([0, 0, S - 1, S - 1], radius=int(S * .225), fill=255)
@@ -109,3 +113,23 @@ rounded.resize((512, 512), Image.LANCZOS).save(OUT / 'icon-512.png')
 rounded.resize((64, 64), Image.LANCZOS).save(OUT / 'favicon-64.png')
 mask.convert('RGB').resize((512, 512), Image.LANCZOS).save(OUT / 'icon-maskable-512.png')
 print('Icons erstellt in', OUT)
+
+# Farbvarianten für die Einstellung „App-Icon“ (icons/farben/<farbe>-<größe>.png)
+h = lambda x: tuple(int(x[i:i + 2], 16) for i in (1, 3, 5))
+ACC = {
+    'rosa': ('#ff8fab', '#ffb0c6', '#ff6896'), 'lila': ('#b794f6', '#d4bdfb', '#9466ee'),
+    'blau': ('#6fa8ff', '#a3c8ff', '#4a86f0'), 'tuerkis': ('#4fd1c5', '#8be5dc', '#2eb3a6'),
+    'gruen': ('#68d391', '#9ce4b6', '#43b871'), 'gold': ('#f6c95d', '#fadf98', '#eeae2c'),
+    'orange': ('#fba65d', '#fdc596', '#f5852c'), 'rot': ('#ff6b6b', '#ff9a9a', '#ef4444'),
+}
+(OUT / 'farben').mkdir(exist_ok=True)
+for key, (c, li, ho) in ACC.items():
+    spark = tuple(min(255, v + (255 - v) * 2 // 3) for v in h(c))
+    im = make(1.0, rounded=False, pink=h(c), light=h(li), hot=h(ho), spark=spark)
+    im.convert('RGB').resize((180, 180), Image.LANCZOS).save(OUT / 'farben' / f'{key}-180.png')
+    m = Image.new('L', (S, S), 0)
+    ImageDraw.Draw(m).rounded_rectangle([0, 0, S - 1, S - 1], radius=int(S * .225), fill=255)
+    r = im.copy(); r.putalpha(m)
+    r.resize((192, 192), Image.LANCZOS).save(OUT / 'farben' / f'{key}-192.png')
+    r.resize((512, 512), Image.LANCZOS).save(OUT / 'farben' / f'{key}-512.png')
+    print('Farbe', key)

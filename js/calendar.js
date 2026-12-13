@@ -56,7 +56,7 @@ function renderMonth(el, rerender) {
     if (i >= 35 && d.getMonth() !== view.m) break;
     const s = iso(d);
     const { evs, goals } = itemsOn(s);
-    const dots = [...goals.map(() => '#ff8fab'), ...evs.map(e => e.color)].slice(0, 3);
+    const dots = [...goals.map(() => 'var(--accent)'), ...evs.map(e => e.color)].slice(0, 3);
     cells.push(`<button class="day ${d.getMonth() !== view.m ? 'out' : ''} ${s === today ? 'today' : ''} ${s === sel ? 'sel' : ''}" data-day="${s}">
       <span class="n">${d.getDate()}</span><span class="dots">${dots.map(c => `<i style="background:${c}"></i>`).join('')}</span></button>`);
   }
@@ -77,7 +77,7 @@ function renderMonth(el, rerender) {
     <div class="dayhead"><h2>${sel === today ? 'Heute · ' : ''}${fmtLong(sel)}</h2>
       <button class="wday-add" data-add aria-label="Termin hinzufügen">${ICON.plus}</button></div>
     <div class="list">
-      ${goals.map(g => `<button class="card ev" data-goal="${g.id}"><span class="stripe" style="background:#ff8fab"></span>
+      ${goals.map(g => `<button class="card ev" data-goal="${g.id}"><span class="stripe" style="background:var(--accent)"></span>
         <div class="body"><div class="title">${esc(g.title)}</div><div class="meta">Ziel fällig</div></div></button>`).join('')}
       ${evs.map(e => `<button class="card ev" data-ev="${e.id}"><span class="stripe" style="background:${e.color}"></span>
         <div class="body"><div class="title">${esc(e.title)}</div><div class="meta">${e.time ? e.time + ' Uhr' : 'Ganztägig'}${e.note ? ' · ' + esc(e.note.split('\n')[0]) : ''}</div></div></button>`).join('')}
@@ -141,7 +141,7 @@ function renderWeek(el, rerender) {
         return `<div class="card wday ${s === today ? 'is-today' : ''}">
           <div class="wday-h"><b>${WD_LONG[d.getDay()]}<small>${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${s === today ? ' · Heute' : ''}</small></b>
             <button class="wday-add" data-add-day="${s}" aria-label="Termin hinzufügen">${ICON.plus}</button></div>
-          <div class="wday-list">${goals.map(g => `<button class="pill" data-goal="${g.id}"><i style="background:#ff8fab"></i><span>${esc(g.title)}</span><small>Ziel</small></button>`).join('')}${evs.map(e => `<button class="pill" data-ev="${e.id}"><i style="background:${e.color}"></i><span>${esc(e.title)}</span><small>${e.time || ''}</small></button>`).join('')}</div>
+          <div class="wday-list">${goals.map(g => `<button class="pill" data-goal="${g.id}"><i style="background:var(--accent)"></i><span>${esc(g.title)}</span><small>Ziel</small></button>`).join('')}${evs.map(e => `<button class="pill" data-ev="${e.id}"><i style="background:${e.color}"></i><span>${esc(e.title)}</span><small>${e.time || ''}</small></button>`).join('')}</div>
         </div>`;
       }).join('')}
     </div>`;
