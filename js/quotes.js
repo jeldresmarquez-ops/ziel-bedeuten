@@ -1,4 +1,5 @@
 // Motivations-Sprüche. Ohne Autor = eigener Spruch der App.
+import { lang } from './i18n.js';
 export const QUOTES = [
   ['Jeder große Weg beginnt mit einem einzigen Schritt.', 'Laozi'],
   ['Wer ein Warum zum Leben hat, erträgt fast jedes Wie.', 'Friedrich Nietzsche'],
@@ -38,13 +39,54 @@ export const QUOTES = [
   ['Ein Jahr von heute wirst du dir wünschen, heute angefangen zu haben.'],
 ];
 
+// Englische Fassung – gleiche Reihenfolge wie oben.
+export const QUOTES_EN = [
+  ['A journey of a thousand miles begins with a single step.', 'Laozi'],
+  ['He who has a why to live can bear almost any how.', 'Friedrich Nietzsche'],
+  ['It is not because things are difficult that we do not dare; it is because we do not dare that they are difficult.', 'Seneca'],
+  ['It does not matter how slowly you go as long as you do not stop.', 'Confucius'],
+  ['We are what we repeatedly do.', 'after Aristotle'],
+  ['Even out of the stones placed in your path, you can build something beautiful.', 'Johann Wolfgang von Goethe'],
+  ['If you always do what you can already do, you will always be what you already are.', 'Henry Ford'],
+  ['Happiness is not a gift of the gods, but the fruit of an inner attitude.', 'Erich Fromm'],
+  ['Small steps every day add up to a long way.'],
+  ['You don’t have to be perfect. You just have to start.'],
+  ['Discipline is remembering what you really want.'],
+  ['Your future self will thank you for today.'],
+  ['A goal without a plan is just a wish.', 'Antoine de Saint-Exupéry (attributed)'],
+  ['Progress, not perfection.'],
+  ['Today is a good day to keep going.'],
+  ['Dream big. Start small. But start.'],
+  ['Motivation gets you going. Habit gets you there.'],
+  ['The best time was yesterday. The second best is now.'],
+  ['Only compare yourself to who you were yesterday.'],
+  ['When you’re tired, rest – but don’t give up.'],
+  ['Patience is bitter, but its fruit is sweet.', 'Jean-Jacques Rousseau'],
+  ['Success is the sum of small efforts, repeated day in and day out.'],
+  ['You are stronger than you think and closer than you believe.'],
+  ['Every tick on your list is a promise you kept to yourself.'],
+  ['The journey is the goal – and every step counts.'],
+  ['Do it for the person you want to become.'],
+  ['Courage is the beginning of action, fortune is its end.', 'Democritus'],
+  ['Where there’s a will, there’s a way.', 'Proverb'],
+  ['Constant dripping wears away the stone.', 'Proverb'],
+  ['Celebrate every small win. It carries you to the next one.'],
+  ['Don’t give up. The beginning is always the hardest part.'],
+  ['Those who fight may lose. Those who don’t fight have already lost.', 'Bertolt Brecht'],
+  ['There is nothing good unless you do it.', 'Erich Kästner'],
+  ['Be patient with yourself. Growth takes time.'],
+  ['Focus on the next step, not the whole staircase.'],
+  ['A year from now you’ll wish you had started today.'],
+];
+const list = () => lang === 'en' ? QUOTES_EN : QUOTES;
+
 export function quoteOfDay(offset = 0) {
   const d = new Date();
   const day = Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 864e5);
-  const i = ((day + offset) % QUOTES.length + QUOTES.length) % QUOTES.length;
-  return QUOTES[i];
+  const i = ((day + offset) % list().length + list().length) % list().length;
+  return list()[i];
 }
 
 export function randomQuote() {
-  return QUOTES[Math.floor(Math.random() * QUOTES.length)];
+  return list()[Math.floor(Math.random() * list().length)];
 }

@@ -1,9 +1,12 @@
 import { db, save, uid, todayIso, fmtShort, fmtLong, daysUntil, num, HORIZONS, deadlineFor } from './store.js';
 import { esc, ICON, GOAL_ICONS, tile, openSheet, toast, confirmSheet, haptic } from './ui.js';
 import { quoteOfDay, randomQuote } from './quotes.js';
+import { t, lang, quote } from './i18n.js';
 
 let quoteOffset = 0;
-const hName = h => (HORIZONS.find(x => x[0] === h) || HORIZONS[3])[2];
+const hName = h => t((HORIZONS.find(x => x[0] === h) || HORIZONS[3])[2]);
+const segName = h => t({ tag: 'Tag', woche: 'Woche', monat: 'Monat', leben: 'Leben' }[h]);
+const hPlural = h => t({ tag: 'Tagesziele', woche: 'Wochenziele', monat: 'Monatsziele', leben: 'Lebensziele' }[h] || 'Lebensziele');
 
 export function progress(g) {
   if (g.kind === 'zahl' && g.target > 0) return Math.max(0, Math.min(1, (g.current || 0) / g.target));
@@ -24,23 +27,23 @@ function lateText(g) {
   if (!g.deadline || g.done || g.horizon === 'leben') return '';
   const d = daysUntil(g.deadline);
   if (d >= 0) return '';
-  return `<span class="late">${d === -1 ? 'seit gestern offen' : `seit ${-d} Tagen offen`}</span>`;
+  return `<span class="late">${d === -1 ? t('seit gestern offen') : t('seit {n} Tagen offen', { n: -d })}</span>`;
 }
 
 function metaText(g) {
-  if (g.done) return `Erreicht${g.doneAt ? ' am ' + fmtShort(g.doneAt) : ''}`;
+  if (g.done) return g.doneAt ? t('Erreicht am {d}', { d: fmtShort(g.doneAt) }) : t('Erreicht');
   const parts = [];
-  if (g.from) parts.push(`von ${esc(g.from)}`);
+  if (g.from) parts.push(t('von {n}', { n: esc(g.from) }));
   if (g.kind === 'zahl' && g.target > 0) {
     const rest = g.target - (g.current || 0);
-    parts.push(rest > 0 ? `Noch ${num(rest)} ${esc(g.unit || '')}` : 'Wert erreicht – abhaken');
+    parts.push(rest > 0 ? t('Noch {n} {u}', { n: num(rest), u: esc(g.unit || '') }).trim() : t('Wert erreicht – abhaken'));
   } else if (g.kind === 'schritte' && g.steps?.length) {
-    parts.push(`${g.steps.filter(s => s.done).length} von ${g.steps.length} Schritten`);
+    parts.push(t('{a} von {b} Schritten', { a: g.steps.filter(s => s.done).length, b: g.steps.length }));
   }
   const late = lateText(g);
   if (late) parts.push(late);
-  else if (g.horizon === 'woche' && g.deadline) parts.push(`bis ${fmtLong(g.deadline).split(',')[0]}`);
-  else if (g.horizon === 'monat' && g.deadline) parts.push(`noch ${Math.max(0, daysUntil(g.deadline)) + 1} Tage`);
+  else if (g.horizon === 'woche' && g.deadline) parts.push(t('bis {d}', { d: fmtLong(g.deadline).split(',')[0] }));
+  else if (g.horizon === 'monat' && g.deadline) parts.push(t('noch {n} Tage', { n: Math.max(0, daysUntil(g.deadline)) + 1 }));
   if (!parts.length) parts.push(g.note ? esc(g.note.split('\n')[0]) : hName(g.horizon));
   return parts.join(' · ');
 }
@@ -55,45 +58,45 @@ export function renderGoals(el) {
   const next = open[0];
   const [q, author] = quoteOfDay(quoteOffset);
   const counts = Object.fromEntries(HORIZONS.map(([k]) => [k, db.goals.filter(g => inHorizon(g, k) && !g.done).length]));
-  const label = { tag: 'heute', woche: 'diese Woche', monat: 'diesen Monat', leben: 'im Leben' }[h];
+  const label = t({ tag: 'heute', woche: 'diese Woche', monat: 'diesen Monat', leben: 'im Leben' }[h]);
 
   el.innerHTML = `
     <header class="head">
-      <div><h1>Meine Ziele</h1><p>${fmtLong(todayIso())}</p></div>
-      <button class="icon-btn" id="family" aria-label="Familie">${ICON.people}</button>
+      <div><h1>${t('Meine Ziele')}</h1><p>${fmtLong(todayIso())}</p></div>
+      <button class="icon-btn" id="family" aria-label="${t('Familie')}">${ICON.people}</button>
     </header>
 
     <div class="seg horizons">
-      ${HORIZONS.map(([k, t]) => `<button class="${h === k ? 'on' : ''}" data-h="${k}">${t}${counts[k] ? `<small>${counts[k]}</small>` : ''}</button>`).join('')}
+      ${HORIZONS.map(([k, short]) => `<button class="${h === k ? 'on' : ''}" data-h="${k}">${t(short)}${counts[k] ? `<small>${counts[k]}</small>` : ''}</button>`).join('')}
     </div>
 
     <section class="hero">
       <div class="hero-top">
         <div>
-          <div class="label">Erreicht</div>
+          <div class="label">${t('Erreicht')}</div>
           <div class="well"><b>${done.length}</b><span>/ ${total}</span></div>
         </div>
         <div class="next">
-          <div class="label">Nächstes Ziel</div>
-          <div class="big"><span class="t">${next ? esc(next.title) : total ? 'Alles geschafft' : 'Noch frei'}</span></div>
-          <div class="sub">${next ? hName(next.horizon) : total ? 'Stark gemacht' : 'Tippe auf + für ein Ziel'}</div>
+          <div class="label">${t('Nächstes Ziel')}</div>
+          <div class="big"><span class="t">${next ? esc(next.title) : total ? t('Alles geschafft') : t('Noch frei')}</span></div>
+          <div class="sub">${next ? hName(next.horizon) : total ? t('Stark gemacht') : t('Tippe auf + für ein Ziel')}</div>
         </div>
       </div>
       <div class="bar"><i data-w="${pct}%"></i></div>
-      <div class="hero-foot"><span>${open.length ? `Noch ${open.length} offen ${label}` : total ? `Alles erreicht ${label}` : `Keine Ziele ${label}`}</span><span>${pct} %</span></div>
+      <div class="hero-foot"><span>${open.length ? t('Noch {n} offen {l}', { n: open.length, l: label }) : total ? t('Alles erreicht {l}', { l: label }) : t('Keine Ziele {l}', { l: label })}</span><span>${pct} %</span></div>
     </section>
 
     <button class="card quote" id="quote">
       <span class="qi">${ICON.quote}</span>
-      <span><q>${esc(q)}</q><small>${author ? esc(author) : 'Tippen für den nächsten Spruch'}</small></span>
+      <span><q>${esc(q)}</q><small>${author ? esc(author) : t('Tippen für den nächsten Spruch')}</small></span>
     </button>
 
-    <div class="section"><h2>Checkliste</h2><span class="section-sub">${hName(h)}e</span></div>
+    <div class="section"><h2>${t('Checkliste')}</h2><span class="section-sub">${hPlural(h)}</span></div>
     <div class="list" id="goal-list">
       ${open.map(g => goalCard(g, next && g.id === next.id)).join('')}
       ${!open.length ? emptyState(h, total) : ''}
     </div>
-    ${done.length ? `<div class="section small"><h2>Erledigt</h2><span class="section-sub">${done.length}</span></div>
+    ${done.length ? `<div class="section small"><h2>${t('Erledigt')}</h2><span class="section-sub">${done.length}</span></div>
       <div class="list">${done.map(g => goalCard(g, false)).join('')}</div>` : ''}`;
 
   el.querySelector('#quote').onclick = () => { quoteOffset++; renderGoals(el); };
@@ -125,13 +128,13 @@ function goalCard(g, focus) {
         <div class="meta">${metaText(g)}</div>
         ${hasBar(g) && !g.done ? `<div class="bar sm"><i data-w="${Math.round(progress(g) * 100)}%"></i></div>` : ''}
       </div>
-      <button class="check ${g.done ? 'on' : ''}" data-check="${g.id}" aria-label="Abhaken">${ICON.check}</button>
+      <button class="check ${g.done ? 'on' : ''}" data-check="${g.id}" aria-label="${t('Abhaken')}">${ICON.check}</button>
     </div>`;
 }
 
 function emptyState(h, total) {
-  if (total) return `<div class="card empty"><b>Alles erledigt</b>Für ${{ tag: 'heute', woche: 'diese Woche', monat: 'diesen Monat', leben: 'dein Leben' }[h]} ist alles abgehakt.</div>`;
-  return `<div class="card empty"><b>Noch keine ${hName(h)}e</b>Tippe unten auf das Plus.<br><span class="tip-inline">Tipp: Fang mit dem schwersten Ziel an – danach wird es immer leichter.</span></div>`;
+  if (total) return `<div class="card empty"><b>${t('Alles erledigt')}</b>${t('Für {x} ist alles abgehakt.', { x: t({ tag: 'heute', woche: 'diese Woche', monat: 'diesen Monat', leben: 'dein Leben' }[h]) })}</div>`;
+  return `<div class="card empty"><b>${t('Noch keine ' + { tag: 'Tagesziele', woche: 'Wochenziele', monat: 'Monatsziele', leben: 'Lebensziele' }[h])}</b>${t('Tippe unten auf das Plus.')}<br><span class="tip-inline">${t('Tipp: Fang mit dem schwersten Ziel an – danach wird es immer leichter.')}</span></div>`;
 }
 
 export function setDone(g, done) {
@@ -141,7 +144,7 @@ export function setDone(g, done) {
   if (done) {
     haptic();
     const [q, a] = randomQuote();
-    toast('Ziel erreicht', `„${q}“${a ? ' – ' + a : ''}`, 3800);
+    toast(t('Ziel erreicht'), `${quote(q)}${a ? ' – ' + a : ''}`, 3800);
   }
 }
 
@@ -159,33 +162,33 @@ export function editGoal(goal, onDone) {
 
   const draw = () => {
     root.innerHTML = `
-      <div class="sheet-h"><h3>${isNew ? 'Neues Ziel' : 'Ziel bearbeiten'}</h3><button class="icon-btn" data-x aria-label="Schließen">${ICON.close}</button></div>
-      <div class="field"><label>Was ist dein Ziel?</label><input class="inp" id="g-title" maxlength="80" placeholder="z. B. 1.000 € sparen" value="${esc(d.title)}"></div>
-      <div class="field"><label>Bis wann?</label>
-        <div class="seg">${HORIZONS.map(([k, , long]) => `<button class="${d.horizon === k ? 'on' : ''}" data-hz="${k}">${long.replace('ziel', '')}</button>`).join('')}</div>
-        <div class="hint">${{ tag: 'Ein Tagesziel – bis heute Abend.', woche: 'Ein Wochenziel – bis Sonntag.', monat: 'Ein Monatsziel – bis Monatsende.', leben: 'Ein Lebensziel – ohne Frist, in deinem Tempo.' }[d.horizon]}</div>
+      <div class="sheet-h"><h3>${isNew ? t('Neues Ziel') : t('Ziel bearbeiten')}</h3><button class="icon-btn" data-x aria-label="${t('Schließen')}">${ICON.close}</button></div>
+      <div class="field"><label>${t('Was ist dein Ziel?')}</label><input class="inp" id="g-title" maxlength="80" placeholder="${t('z. B. 1.000 € sparen')}" value="${esc(d.title)}"></div>
+      <div class="field"><label>${t('Bis wann?')}</label>
+        <div class="seg">${HORIZONS.map(([k]) => `<button class="${d.horizon === k ? 'on' : ''}" data-hz="${k}">${segName(k)}</button>`).join('')}</div>
+        <div class="hint">${t({ tag: 'Ein Tagesziel – bis heute Abend.', woche: 'Ein Wochenziel – bis Sonntag.', monat: 'Ein Monatsziel – bis Monatsende.', leben: 'Ein Lebensziel – ohne Frist, in deinem Tempo.' }[d.horizon])}</div>
       </div>
-      <div class="field"><label>Symbol</label><div class="icons">${Object.keys(GOAL_ICONS).map(k => `<button class="${k === d.icon ? 'on' : ''}" data-icon="${k}" aria-label="${k}">${tile(k, 44)}</button>`).join('')}</div></div>
-      <div class="field"><label>Art</label>
-        <div class="seg">${[['einfach', 'Abhaken'], ['zahl', 'Mit Zahl'], ['schritte', 'Mit Schritten']].map(([k, t]) => `<button class="${d.kind === k ? 'on' : ''}" data-kind="${k}">${t}</button>`).join('')}</div>
+      <div class="field"><label>${t('Symbol')}</label><div class="icons">${Object.keys(GOAL_ICONS).map(k => `<button class="${k === d.icon ? 'on' : ''}" data-icon="${k}" aria-label="${k}">${tile(k, 44)}</button>`).join('')}</div></div>
+      <div class="field"><label>${t('Art')}</label>
+        <div class="seg">${[['einfach', 'Abhaken'], ['zahl', 'Mit Zahl'], ['schritte', 'Mit Schritten']].map(([k, label]) => `<button class="${d.kind === k ? 'on' : ''}" data-kind="${k}">${t(label)}</button>`).join('')}</div>
       </div>
       ${d.kind === 'zahl' ? `
         <div class="field row">
-          <div><label>Zielwert</label><input class="inp" id="g-target" type="number" inputmode="decimal" min="0" placeholder="1300" value="${esc(d.target)}"></div>
-          <div><label>Einheit</label><input class="inp" id="g-unit" maxlength="12" placeholder="€" value="${esc(d.unit)}"></div>
+          <div><label>${t('Zielwert')}</label><input class="inp" id="g-target" type="number" inputmode="decimal" min="0" placeholder="1300" value="${esc(d.target)}"></div>
+          <div><label>${t('Einheit')}</label><input class="inp" id="g-unit" maxlength="12" placeholder="€" value="${esc(d.unit)}"></div>
         </div>
-        <div class="field"><label>Aktueller Stand</label>
+        <div class="field"><label>${t('Aktueller Stand')}</label>
           <div class="stepper"><button data-add="-1">−</button><input class="inp" id="g-current" type="number" inputmode="decimal" placeholder="0" value="${esc(d.current)}"><button data-add="1">+</button></div>
         </div>` : ''}
       ${d.kind === 'schritte' ? `
-        <div class="field"><label>Schritte</label>
-          <div class="steps">${d.steps.map((s, i) => `<div class="step ${s.done ? 'done' : ''}"><button class="check ${s.done ? 'on' : ''}" data-step="${i}">${ICON.check}</button><span>${esc(s.text)}</span><button class="x" data-del-step="${i}" aria-label="Entfernen">${ICON.close}</button></div>`).join('')}</div>
-          <div class="add-step"><input class="inp" id="g-step" maxlength="80" placeholder="Neuer Schritt"><button data-add-step aria-label="Schritt hinzufügen">${ICON.plus}</button></div>
+        <div class="field"><label>${t('Schritte')}</label>
+          <div class="steps">${d.steps.map((s, i) => `<div class="step ${s.done ? 'done' : ''}"><button class="check ${s.done ? 'on' : ''}" data-step="${i}">${ICON.check}</button><span>${esc(s.text)}</span><button class="x" data-del-step="${i}" aria-label="${t('Entfernen')}">${ICON.close}</button></div>`).join('')}</div>
+          <div class="add-step"><input class="inp" id="g-step" maxlength="80" placeholder="${t('Neuer Schritt')}"><button data-add-step aria-label="${t('Schritt hinzufügen')}">${ICON.plus}</button></div>
         </div>` : ''}
-      <div class="field"><label>Notiz (freiwillig)</label><textarea class="inp" id="g-note" maxlength="500" placeholder="Warum ist es dir wichtig?">${esc(d.note)}</textarea></div>
+      <div class="field"><label>${t('Notiz (freiwillig)')}</label><textarea class="inp" id="g-note" maxlength="500" placeholder="${t('Warum ist es dir wichtig?')}">${esc(d.note)}</textarea></div>
       <div class="btns">
-        <button class="btn" data-save>${isNew ? 'Ziel speichern' : 'Änderungen speichern'}</button>
-        ${!isNew ? `<button class="btn ghost" data-toggle>${d.done ? 'Wieder als offen markieren' : 'Als erreicht abhaken'}</button><button class="btn danger" data-delete>Ziel löschen</button>` : ''}
+        <button class="btn" data-save>${isNew ? t('Ziel speichern') : t('Änderungen speichern')}</button>
+        ${!isNew ? `<button class="btn ghost" data-toggle>${d.done ? t('Wieder als offen markieren') : t('Als erreicht abhaken')}</button><button class="btn danger" data-delete>${t('Ziel löschen')}</button>` : ''}
       </div>`;
     bind();
   };
@@ -220,7 +223,7 @@ export function editGoal(goal, onDone) {
     on('[data-add-step]', addStep);
     root.querySelector('#g-step')?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); read(); addStep(); } });
     on('[data-save]', () => {
-      if (!d.title) { toast('Bitte gib deinem Ziel einen Namen'); root.querySelector('#g-title').focus(); return; }
+      if (!d.title) { toast(t('Bitte gib deinem Ziel einen Namen')); root.querySelector('#g-title').focus(); return; }
       if (isNew || d.horizon !== origHorizon || !d.deadline) d.deadline = deadlineFor(d.horizon);
       const g = normalize(d);
       const reached = !g.done && ((g.kind === 'zahl' && g.target > 0 && g.current >= g.target) || (g.kind === 'schritte' && g.steps.length && g.steps.every(s => s.done)));
@@ -229,12 +232,12 @@ export function editGoal(goal, onDone) {
       save();
       close();
       if (reached && !goal?.done) setDone(isNew ? g : goal, true);
-      else toast(isNew ? 'Ziel gespeichert' : 'Gespeichert');
+      else toast(isNew ? t('Ziel gespeichert') : t('Gespeichert'));
     });
     on('[data-toggle]', () => { Object.assign(goal, normalize(d)); save(); close(); setDone(goal, !goal.done); onDone?.(); });
     on('[data-delete]', async () => {
-      if (await confirmSheet(`„${goal.title}“ wirklich löschen?`)) {
-        db.goals = db.goals.filter(x => x.id !== goal.id); save(); toast('Ziel gelöscht'); onDone?.();
+      if (await confirmSheet(t('{x} wirklich löschen?', { x: quote(goal.title) }))) {
+        db.goals = db.goals.filter(x => x.id !== goal.id); save(); toast(t('Ziel gelöscht')); onDone?.();
       }
     });
   };
@@ -273,22 +276,22 @@ export function parseShared(text) {
 
 export function acceptShared(s, onDone) {
   const { sheet, close } = openSheet(`
-    <div class="sheet-h"><h3>${s.from ? esc(s.from) + ' hat dir ein Ziel geschickt' : 'Neues Ziel erhalten'}</h3></div>
+    <div class="sheet-h"><h3>${s.from ? t('{n} hat dir ein Ziel geschickt', { n: esc(s.from) }) : t('Neues Ziel erhalten')}</h3></div>
     <div class="card goal" style="margin-bottom:14px">${tile(s.icon)}<div class="body"><div class="title">${esc(s.title)}</div><div class="meta">${hName(s.horizon)}${s.note ? ' · ' + esc(s.note) : ''}</div></div></div>
-    <div class="btns"><button class="btn" data-yes>Zu meinen Zielen hinzufügen</button><button class="btn ghost" data-close>Nicht jetzt</button></div>`, { onClose: onDone });
+    <div class="btns"><button class="btn" data-yes>${t('Zu meinen Zielen hinzufügen')}</button><button class="btn ghost" data-close>${t('Nicht jetzt')}</button></div>`, { onClose: onDone });
   sheet.querySelector('[data-yes]').onclick = () => {
     db.goals.push({ id: uid(), title: s.title, icon: s.icon, horizon: s.horizon, kind: 'einfach', target: 0, current: 0, unit: '', steps: [], deadline: deadlineFor(s.horizon), note: s.note, from: s.from, done: false, createdAt: Date.now() });
     db.ui.horizon = s.horizon; db.ui.tab = 'ziele';
-    save(); close(); toast('Ziel hinzugefügt', s.from ? `von ${s.from}` : '');
+    save(); close(); toast(t('Ziel hinzugefügt'), s.from ? t('von {n}', { n: s.from }) : '');
   };
 }
 
 function openFamily(onDone) {
   const { sheet, close } = openSheet(`
-    <div class="sheet-h"><h3>Familie</h3><button class="icon-btn" data-close aria-label="Schließen">${ICON.close}</button></div>
-    <p class="hint" style="margin:-6px 0 16px;font-size:14px">Schick jemandem ein Ziel – zum Beispiel ein Tagesziel für dein Kind. Es kommt als Nachricht an und wird mit einem Tippen übernommen.</p>
-    <button class="card settings-item" data-send><span class="si">${ICON.send}</span><div><b>Ziel verschicken</b><small>Per WhatsApp, SMS oder Mail</small></div></button>
-    <button class="card settings-item" data-receive><span class="si">${ICON.inbox}</span><div><b>Erhaltenes Ziel einfügen</b><small>Nachricht kopieren und hier einfügen</small></div></button>`, { onClose: onDone });
+    <div class="sheet-h"><h3>${t('Familie')}</h3><button class="icon-btn" data-close aria-label="${t('Schließen')}">${ICON.close}</button></div>
+    <p class="hint" style="margin:-6px 0 16px;font-size:14px">${t('Schick jemandem ein Ziel – zum Beispiel ein Tagesziel für dein Kind. Es kommt als Nachricht an und wird mit einem Tippen übernommen.')}</p>
+    <button class="card settings-item" data-send><span class="si">${ICON.send}</span><div><b>${t('Ziel verschicken')}</b><small>${t('Per WhatsApp, SMS oder Mail')}</small></div></button>
+    <button class="card settings-item" data-receive><span class="si">${ICON.inbox}</span><div><b>${t('Erhaltenes Ziel einfügen')}</b><small>${t('Nachricht kopieren und hier einfügen')}</small></div></button>`, { onClose: onDone });
   sheet.querySelector('[data-send]').onclick = () => { close(); sendGoal(onDone); };
   sheet.querySelector('[data-receive]').onclick = () => { close(); receiveGoal(onDone); };
 }
@@ -296,36 +299,37 @@ function openFamily(onDone) {
 function sendGoal(onDone) {
   const d = { title: '', horizon: 'tag', icon: 'target', note: '' };
   const { sheet, close } = openSheet(`
-    <div class="sheet-h"><h3>Ziel verschicken</h3><button class="icon-btn" data-close aria-label="Schließen">${ICON.close}</button></div>
-    <div class="field"><label>Dein Name</label><input class="inp" id="s-from" maxlength="30" placeholder="z. B. Mama" value="${esc(db.ui.name || '')}"></div>
-    <div class="field"><label>Welches Ziel?</label><input class="inp" id="s-title" maxlength="80" placeholder="z. B. Zimmer aufräumen"></div>
-    <div class="field"><label>Bis wann?</label><div class="seg">${HORIZONS.map(([k, , long]) => `<button class="${k === 'tag' ? 'on' : ''}" data-hz="${k}">${long.replace('ziel', '')}</button>`).join('')}</div></div>
-    <div class="field"><label>Notiz (freiwillig)</label><input class="inp" id="s-note" maxlength="120" placeholder="z. B. Du schaffst das!"></div>
-    <button class="btn" data-share>Verschicken</button>`, { onClose: onDone });
+    <div class="sheet-h"><h3>${t('Ziel verschicken')}</h3><button class="icon-btn" data-close aria-label="${t('Schließen')}">${ICON.close}</button></div>
+    <div class="field"><label>${t('Dein Name')}</label><input class="inp" id="s-from" maxlength="30" placeholder="${t('z. B. Mama')}" value="${esc(db.ui.name || '')}"></div>
+    <div class="field"><label>${t('Welches Ziel?')}</label><input class="inp" id="s-title" maxlength="80" placeholder="${t('z. B. Zimmer aufräumen')}"></div>
+    <div class="field"><label>${t('Bis wann?')}</label><div class="seg">${HORIZONS.map(([k]) => `<button class="${k === 'tag' ? 'on' : ''}" data-hz="${k}">${segName(k)}</button>`).join('')}</div></div>
+    <div class="field"><label>${t('Notiz (freiwillig)')}</label><input class="inp" id="s-note" maxlength="120" placeholder="${t('z. B. Du schaffst das!')}"></div>
+    <button class="btn" data-share>${t('Verschicken')}</button>`, { onClose: onDone });
   sheet.querySelectorAll('[data-hz]').forEach(b => b.onclick = () => { d.horizon = b.dataset.hz; sheet.querySelectorAll('[data-hz]').forEach(x => x.classList.toggle('on', x === b)); });
   sheet.querySelector('[data-share]').onclick = async () => {
     const from = sheet.querySelector('#s-from').value.trim();
     const title = sheet.querySelector('#s-title').value.trim();
-    if (!title) { toast('Bitte schreib ein Ziel rein'); return; }
+    if (!title) { toast(t('Bitte schreib ein Ziel rein')); return; }
     db.ui.name = from; save();
     const link = `${appUrl()}#ziel=${enc({ t: title, h: d.horizon, i: d.icon, f: from, n: sheet.querySelector('#s-note').value.trim() })}`;
-    const text = `${from || 'Jemand'} hat dir ein ${hName(d.horizon)} geschickt: „${title}“\n\nÖffne den Link oder kopiere diese Nachricht und füge sie in „Ziel bedeuten“ unter Familie ein:\n${link}`;
+    const hn = lang === 'en' ? hName(d.horizon).toLowerCase() : hName(d.horizon);
+    const text = t('{f} hat dir ein {h} geschickt: {t}\n\nÖffne den Link oder kopiere diese Nachricht und füge sie in „Ziel bedeuten“ unter Familie ein:\n{l}', { f: from || t('Jemand'), h: hn, t: quote(title), l: link });
     try {
-      if (navigator.share) { await navigator.share({ text }); close(); toast('Ziel verschickt'); return; }
+      if (navigator.share) { await navigator.share({ text }); close(); toast(t('Ziel verschickt')); return; }
     } catch (e) { if (e.name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(text); toast('Nachricht kopiert', 'Jetzt in WhatsApp einfügen und senden.'); close(); } catch { toast('Teilen nicht möglich'); }
+    try { await navigator.clipboard.writeText(text); toast(t('Nachricht kopiert'), t('Jetzt in WhatsApp einfügen und senden.')); close(); } catch { toast(t('Teilen nicht möglich')); }
   };
   setTimeout(() => sheet.querySelector(db.ui.name ? '#s-title' : '#s-from')?.focus(), 350);
 }
 
 function receiveGoal(onDone) {
   const { sheet, close } = openSheet(`
-    <div class="sheet-h"><h3>Ziel einfügen</h3><button class="icon-btn" data-close aria-label="Schließen">${ICON.close}</button></div>
-    <div class="field"><label>Erhaltene Nachricht</label><textarea class="inp" id="r-text" placeholder="Nachricht hier einfügen (lange drücken → Einfügen)"></textarea></div>
-    <div class="btns"><button class="btn" data-ok>Ziel übernehmen</button></div>`, { onClose: onDone });
+    <div class="sheet-h"><h3>${t('Ziel einfügen')}</h3><button class="icon-btn" data-close aria-label="${t('Schließen')}">${ICON.close}</button></div>
+    <div class="field"><label>${t('Erhaltene Nachricht')}</label><textarea class="inp" id="r-text" placeholder="${t('Nachricht hier einfügen (lange drücken → Einfügen)')}"></textarea></div>
+    <div class="btns"><button class="btn" data-ok>${t('Ziel übernehmen')}</button></div>`, { onClose: onDone });
   sheet.querySelector('[data-ok]').onclick = () => {
     const s = parseShared(sheet.querySelector('#r-text').value);
-    if (!s) { toast('Kein Ziel gefunden', 'Bitte die ganze Nachricht einfügen.'); return; }
+    if (!s) { toast(t('Kein Ziel gefunden'), t('Bitte die ganze Nachricht einfügen.')); return; }
     close(); acceptShared(s, onDone);
   };
 }

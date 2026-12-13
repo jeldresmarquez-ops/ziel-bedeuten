@@ -1,4 +1,5 @@
 // Alle Daten liegen nur auf dem Handy (localStorage).
+import { lang, months, wdLong } from './i18n.js';
 const KEY = 'zielbedeuten.v1';
 
 const empty = () => ({ goals: [], events: [], notes: [], ui: { tab: 'ziele', horizon: 'tag', calMode: 'monat', name: '' } });
@@ -35,13 +36,11 @@ export const pad = n => String(n).padStart(2, '0');
 export const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 export const todayIso = () => iso(new Date());
-export const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
-export const WD_SHORT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-export const WD_LONG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
-export const fmtShort = s => { const d = parse(s); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
-export const fmtLong = s => { const d = parse(s); return `${WD_LONG[d.getDay()]}, ${d.getDate()}. ${MONTHS[d.getMonth()]}`; };
+export { months, wdShort, wdLong } from './i18n.js';
+export const fmtShort = s => { const d = parse(s); return lang === 'en' ? `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}` : `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
+export const fmtLong = s => { const d = parse(s); return lang === 'en' ? `${wdLong()[d.getDay()]}, ${d.getDate()} ${months()[d.getMonth()]}` : `${wdLong()[d.getDay()]}, ${d.getDate()}. ${months()[d.getMonth()]}`; };
 export const daysUntil = s => Math.round((parse(s) - parse(todayIso())) / 864e5);
-export const num = n => Number(n || 0).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+export const num = n => Number(n || 0).toLocaleString(lang === 'en' ? 'en-GB' : 'de-DE', { maximumFractionDigits: 2 });
 
 // ---------- Zeiträume für Ziele ----------
 export const HORIZONS = [

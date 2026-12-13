@@ -1,4 +1,5 @@
 // Kleine Helfer: HTML, Bottom-Sheets, Toasts, Icons.
+import { t } from './i18n.js';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -68,12 +69,12 @@ export function toast(title, sub = '', ms = 3200) {
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 320); }, ms);
 }
 
-export function confirmSheet(text, yes = 'Löschen') {
+export function confirmSheet(text, yes = t('Löschen')) {
   return new Promise(res => {
     let answered = false;
     const { sheet, close } = openSheet(`
       <div class="sheet-h"><h3>${esc(text)}</h3></div>
-      <div class="btns"><button class="btn danger" data-yes>${esc(yes)}</button><button class="btn ghost" data-close>Abbrechen</button></div>`,
+      <div class="btns"><button class="btn danger" data-yes>${esc(yes)}</button><button class="btn ghost" data-close>${t('Abbrechen')}</button></div>`,
       { onClose: () => { if (!answered) res(false); } });
     sheet.querySelector('[data-yes]').onclick = () => { answered = true; close(); res(true); };
   });
