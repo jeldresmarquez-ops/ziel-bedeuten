@@ -72,9 +72,9 @@ export function renderGoals(el) {
 
     <section class="hero">
       <div class="hero-top">
-        <div>
-          <div class="label">${t('Erreicht')}</div>
-          <div class="well"><b>${done.length}</b><span>/ ${total}</span></div>
+        <div class="ring" data-p="${pct}">
+          <svg viewBox="0 0 120 120"><circle class="ring-bg" cx="60" cy="60" r="52"/><circle class="ring-fg" cx="60" cy="60" r="52" pathLength="100"/></svg>
+          <div class="ring-c"><b>${done.length}<span>/${total}</span></b><small>${t('Erreicht')}</small></div>
         </div>
         <div class="next">
           <div class="label">${t('Nächstes Ziel')}</div>
@@ -82,7 +82,6 @@ export function renderGoals(el) {
           <div class="sub">${next ? hName(next.horizon) : total ? t('Stark gemacht') : t('Tippe auf + für ein Ziel')}</div>
         </div>
       </div>
-      <div class="bar"><i data-w="${pct}%"></i></div>
       <div class="hero-foot"><span>${open.length ? t('Noch {n} offen {l}', { n: open.length, l: label }) : total ? t('Alles erreicht {l}', { l: label }) : t('Keine Ziele {l}', { l: label })}</span><span>${pct} %</span></div>
     </section>
 
@@ -116,7 +115,7 @@ export function renderGoals(el) {
       setTimeout(() => renderGoals(el), 650);
     } else renderGoals(el);
   });
-  requestAnimationFrame(() => requestAnimationFrame(() => el.querySelectorAll('.bar i[data-w]').forEach(i => { i.style.width = i.dataset.w; })));
+  requestAnimationFrame(() => requestAnimationFrame(() => { el.querySelectorAll('.bar i[data-w]').forEach(i => { i.style.width = i.dataset.w; }); el.querySelectorAll('.ring[data-p] .ring-fg').forEach(c => { c.style.strokeDashoffset = 100 - c.closest('.ring').dataset.p; }); }));
 }
 
 function goalCard(g, focus) {

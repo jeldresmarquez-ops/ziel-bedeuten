@@ -2,7 +2,7 @@
 // Die App-Dateien liegen in einem festen Cache und werden immer von dort geladen.
 // Neue Versionen kommen nur an, wenn man in der App auf „Nach Updates suchen“ → „Jetzt aktualisieren“ tippt.
 // VERSION muss zu VERSION in js/app.js passen – bei jedem Update beide erhöhen.
-const VERSION = 'zb-v1.2.0';
+const VERSION = 'zb-v1.3.0';
 const APP_CACHE = 'zb-app';
 const FONT_CACHE = 'zb-fonts';
 const SHELL = [

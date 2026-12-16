@@ -11,7 +11,7 @@ import { renderCalendar, newEvent } from './calendar.js';
 import { renderNotes, newNote } from './notes.js';
 
 // Muss zur VERSION in sw.js passen (bei jedem Update beide erhöhen).
-export const VERSION = 'zb-v1.2.0';
+export const VERSION = 'zb-v1.3.0';
 
 const TABS = [
   { id: 'ziele', label: 'Ziele', icon: ICON.target, render: renderGoals, add: newGoal },
@@ -48,29 +48,25 @@ function go(id) {
   const from = TABS.findIndex(t => t.id === db.ui.tab);
   const to = TABS.findIndex(t => t.id === id);
   const dir = to > from ? 'r' : 'l';
-  // Alte Seite als Bild-Kopie stehen lassen und wegschieben, neue Seite schiebt sich darüber
-  const ghost = app.cloneNode(true);
-  ghost.removeAttribute('id');
-  ghost.className = 'ghost out-' + (dir === 'r' ? 'l' : 'r');
-  ghost.style.top = -scrollY + 'px';
-  document.body.insertBefore(ghost, app);
+  // Sanft: alte Seite blendet kurz aus, neue blendet weich ein
   busy = true;
-  setTimeout(() => { ghost.remove(); busy = false; }, 800);
   db.ui.tab = id; save();
-  scrollTo(0, 0);
-  render(dir);
+  markTab();
+  app.classList.remove('enter');
+  app.classList.add('leave');
+  setTimeout(() => { app.classList.remove('leave'); scrollTo(0, 0); render(dir); busy = false; }, 180);
 }
 
 function render(dir) {
   const t = current();
   markTab();
   t.render(app);
-  app.classList.remove('enter-r', 'enter-l');
+  app.classList.remove('enter');
   if (dir) {
     void app.offsetWidth; // Animation neu starten
-    app.classList.add('enter-' + dir);
+    app.classList.add('enter');
     clearTimeout(render.t);
-    render.t = setTimeout(() => app.classList.remove('enter-r', 'enter-l'), 850); // Sicherheit: nie halb verschoben stehen bleiben
+    render.t = setTimeout(() => app.classList.remove('enter'), 600); // Sicherheit: nie halb ausgeblendet stehen bleiben
   }
 }
 
@@ -182,15 +178,17 @@ splash.querySelector('.sp-btn span').textContent = t('Wird geladen');
 const openApp = () => {
   if (splash.classList.contains('gone')) return;
   splash.classList.add('gone');
-  setTimeout(() => splash.remove(), 600);
+  setTimeout(() => splash.remove(), 900);
   markTab();
   // Geteiltes Ziel aus einem Link (#ziel=…)
   const shared = parseShared(location.hash);
   if (shared) { history.replaceState(null, '', location.pathname); acceptShared(shared, () => render()); }
 };
-setTimeout(() => { splash.querySelector('.sp-btn').classList.add('ready'); splash.querySelector('.sp-btn span').textContent = t('Los geht’s'); }, 1900);
-setTimeout(openApp, 2400);
-splash.querySelector('.sp-btn').onclick = openApp;
+const LOAD_MS = 7000; // Ladebalken läuft 7 Sekunden
+splash.style.setProperty('--load', LOAD_MS + 'ms');
+setTimeout(() => { splash.querySelector('.sp-btn').classList.add('ready'); splash.querySelector('.sp-btn span').textContent = t('Los geht’s'); }, LOAD_MS);
+setTimeout(openApp, LOAD_MS + 600);
+splash.querySelector('.sp-btn').onclick = () => { if (splash.querySelector('.sp-btn.ready')) openApp(); };
 
 // Beim Zurückkehren an einem neuen Tag neu zeichnen
 let lastDay = todayIso();
