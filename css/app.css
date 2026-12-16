@@ -180,7 +180,8 @@ input, textarea, select { font: inherit; color: var(--text); }
 .seg button { flex: 1; padding: 9px 6px; border-radius: 99px; font-size: 14px; font-weight: 600; color: var(--dim); transition: background .3s var(--soft), color .3s; }
 .seg button.on { background: var(--card); color: var(--text); box-shadow: 0 2px 8px rgba(0,0,0,.25); }
 .horizons { margin-bottom: 16px; }
-.horizons button small { display: inline-block; margin-left: 5px; min-width: 18px; padding: 0 5px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 11px; line-height: 18px; }
+.horizons button { font-size: 13.5px; padding: 9px 2px; white-space: nowrap; }
+.horizons button small { display: inline-block; margin-left: 4px; min-width: 18px; padding: 0 5px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 11px; line-height: 18px; }
 
 /* ---------- Kalender ---------- */
 .cal { padding: 16px 12px 12px; }

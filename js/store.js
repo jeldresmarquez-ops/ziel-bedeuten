@@ -47,6 +47,7 @@ export const HORIZONS = [
   ['tag', 'Heute', 'Tagesziel'],
   ['woche', 'Woche', 'Wochenziel'],
   ['monat', 'Monat', 'Monatsziel'],
+  ['jahr', 'Jahr', 'Jahresziel'],
   ['leben', 'Leben', 'Lebensziel'],
 ];
 export function deadlineFor(h, from = new Date()) {
@@ -54,5 +55,6 @@ export function deadlineFor(h, from = new Date()) {
   if (h === 'tag') return iso(d);
   if (h === 'woche') { d.setDate(d.getDate() + (7 - ((d.getDay() + 6) % 7) - 1)); return iso(d); }
   if (h === 'monat') return iso(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+  if (h === 'jahr') return iso(new Date(d.getFullYear(), 11, 31));
   return null;
 }

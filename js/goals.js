@@ -5,8 +5,8 @@ import { t, lang, quote } from './i18n.js';
 
 let quoteOffset = 0;
 const hName = h => t((HORIZONS.find(x => x[0] === h) || HORIZONS[3])[2]);
-const segName = h => t({ tag: 'Tag', woche: 'Woche', monat: 'Monat', leben: 'Leben' }[h]);
-const hPlural = h => t({ tag: 'Tagesziele', woche: 'Wochenziele', monat: 'Monatsziele', leben: 'Lebensziele' }[h] || 'Lebensziele');
+const segName = h => t({ tag: 'Tag', woche: 'Woche', monat: 'Monat', jahr: 'Jahr', leben: 'Leben' }[h]);
+const hPlural = h => t({ tag: 'Tagesziele', woche: 'Wochenziele', monat: 'Monatsziele', jahr: 'Jahresziele', leben: 'Lebensziele' }[h] || 'Lebensziele');
 
 export function progress(g) {
   if (g.kind === 'zahl' && g.target > 0) return Math.max(0, Math.min(1, (g.current || 0) / g.target));
@@ -43,7 +43,7 @@ function metaText(g) {
   const late = lateText(g);
   if (late) parts.push(late);
   else if (g.horizon === 'woche' && g.deadline) parts.push(t('bis {d}', { d: fmtLong(g.deadline).split(',')[0] }));
-  else if (g.horizon === 'monat' && g.deadline) parts.push(t('noch {n} Tage', { n: Math.max(0, daysUntil(g.deadline)) + 1 }));
+  else if ((g.horizon === 'monat' || g.horizon === 'jahr') && g.deadline) parts.push(t('noch {n} Tage', { n: Math.max(0, daysUntil(g.deadline)) + 1 }));
   if (!parts.length) parts.push(g.note ? esc(g.note.split('\n')[0]) : hName(g.horizon));
   return parts.join(' · ');
 }
@@ -58,7 +58,7 @@ export function renderGoals(el) {
   const next = open[0];
   const [q, author] = quoteOfDay(quoteOffset);
   const counts = Object.fromEntries(HORIZONS.map(([k]) => [k, db.goals.filter(g => inHorizon(g, k) && !g.done).length]));
-  const label = t({ tag: 'heute', woche: 'diese Woche', monat: 'diesen Monat', leben: 'im Leben' }[h]);
+  const label = t({ tag: 'heute', woche: 'diese Woche', monat: 'diesen Monat', jahr: 'dieses Jahr', leben: 'im Leben' }[h]);
 
   el.innerHTML = `
     <header class="head">
@@ -132,8 +132,8 @@ function goalCard(g, focus) {
 }
 
 function emptyState(h, total) {
-  if (total) return `<div class="card empty"><b>${t('Alles erledigt')}</b>${t('Für {x} ist alles abgehakt.', { x: t({ tag: 'heute', woche: 'diese Woche', monat: 'diesen Monat', leben: 'dein Leben' }[h]) })}</div>`;
-  return `<div class="card empty"><b>${t('Noch keine ' + { tag: 'Tagesziele', woche: 'Wochenziele', monat: 'Monatsziele', leben: 'Lebensziele' }[h])}</b>${t('Tippe unten auf das Plus.')}<br><span class="tip-inline">${t('Tipp: Fang mit dem schwersten Ziel an – danach wird es immer leichter.')}</span></div>`;
+  if (total) return `<div class="card empty"><b>${t('Alles erledigt')}</b>${t('Für {x} ist alles abgehakt.', { x: t({ tag: 'heute', woche: 'diese Woche', monat: 'diesen Monat', jahr: 'dieses Jahr', leben: 'dein Leben' }[h]) })}</div>`;
+  return `<div class="card empty"><b>${t('Noch keine ' + { tag: 'Tagesziele', woche: 'Wochenziele', monat: 'Monatsziele', jahr: 'Jahresziele', leben: 'Lebensziele' }[h])}</b>${t('Tippe unten auf das Plus.')}<br><span class="tip-inline">${t('Tipp: Fang mit dem schwersten Ziel an – danach wird es immer leichter.')}</span></div>`;
 }
 
 export function setDone(g, done) {
@@ -165,7 +165,7 @@ export function editGoal(goal, onDone) {
       <div class="field"><label>${t('Was ist dein Ziel?')}</label><input class="inp" id="g-title" maxlength="80" placeholder="${t('z. B. 1.000 € sparen')}" value="${esc(d.title)}"></div>
       <div class="field"><label>${t('Bis wann?')}</label>
         <div class="seg">${HORIZONS.map(([k]) => `<button class="${d.horizon === k ? 'on' : ''}" data-hz="${k}">${segName(k)}</button>`).join('')}</div>
-        <div class="hint">${t({ tag: 'Ein Tagesziel – bis heute Abend.', woche: 'Ein Wochenziel – bis Sonntag.', monat: 'Ein Monatsziel – bis Monatsende.', leben: 'Ein Lebensziel – ohne Frist, in deinem Tempo.' }[d.horizon])}</div>
+        <div class="hint">${t({ tag: 'Ein Tagesziel – bis heute Abend.', woche: 'Ein Wochenziel – bis Sonntag.', monat: 'Ein Monatsziel – bis Monatsende.', jahr: 'Ein Jahresziel – bis Silvester.', leben: 'Ein Lebensziel – ohne Frist, in deinem Tempo.' }[d.horizon])}</div>
       </div>
       <div class="field"><label>${t('Symbol')}</label><div class="icons">${Object.keys(GOAL_ICONS).map(k => `<button class="${k === d.icon ? 'on' : ''}" data-icon="${k}" aria-label="${k}">${tile(k, 44)}</button>`).join('')}</div></div>
       <div class="field"><label>${t('Art')}</label>

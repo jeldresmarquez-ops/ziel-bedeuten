@@ -11,7 +11,7 @@ import { renderCalendar, newEvent } from './calendar.js';
 import { renderNotes, newNote } from './notes.js';
 
 // Muss zur VERSION in sw.js passen (bei jedem Update beide erhöhen).
-export const VERSION = 'zb-v1.3.0';
+export const VERSION = 'zb-v1.4.0';
 
 const TABS = [
   { id: 'ziele', label: 'Ziele', icon: ICON.target, render: renderGoals, add: newGoal },
@@ -96,7 +96,7 @@ function renderMore(sheet) {
 
   const pick = (attr, key) => sheet.querySelectorAll(`[${attr}]`).forEach(b => b.onclick = () => {
     db.ui.theme = { ...theme(), [key]: b.getAttribute(attr) };
-    save(); applyTheme(db.ui.theme);
+    save(); applyTheme(db.ui.theme, { animate: true });
     sheet.querySelectorAll(`[${attr}]`).forEach(x => x.classList.toggle('on', x === b));
   });
   sheet.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => {

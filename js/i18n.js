@@ -37,7 +37,7 @@ const EN = {
   'Ziele': 'Goals', 'Kalender': 'Calendar', 'Notizen': 'Notes', 'Mehr': 'More', 'Neu': 'New',
   'Schließen': 'Close', 'Löschen': 'Delete', 'Abbrechen': 'Cancel', 'Gespeichert': 'Saved',
   'Änderungen speichern': 'Save changes', 'Notiz (freiwillig)': 'Note (optional)', 'Bis wann?': 'By when?',
-  'Heute': 'Today', 'Woche': 'Week', 'Monat': 'Month', 'Leben': 'Life', 'Tag': 'Day',
+  'Heute': 'Today', 'Woche': 'Week', 'Monat': 'Month', 'Leben': 'Life', 'Tag': 'Day', 'Jahr': 'Year',
   'Tipp': 'Tip', 'Ziel': 'Goal',
 
   // Startbildschirm
@@ -74,15 +74,15 @@ const EN = {
   'Pflaume': 'Plum', 'Mitternacht': 'Midnight', 'Schwarz': 'Black', 'Wald': 'Forest', 'Mokka': 'Mocha',
 
   // Ziele
-  'Tagesziel': 'Daily goal', 'Wochenziel': 'Weekly goal', 'Monatsziel': 'Monthly goal', 'Lebensziel': 'Life goal',
-  'Tagesziele': 'Daily goals', 'Wochenziele': 'Weekly goals', 'Monatsziele': 'Monthly goals', 'Lebensziele': 'Life goals',
+  'Tagesziel': 'Daily goal', 'Wochenziel': 'Weekly goal', 'Monatsziel': 'Monthly goal', 'Lebensziel': 'Life goal', 'Jahresziel': 'Yearly goal',
+  'Tagesziele': 'Daily goals', 'Wochenziele': 'Weekly goals', 'Monatsziele': 'Monthly goals', 'Lebensziele': 'Life goals', 'Jahresziele': 'Yearly goals',
   'Noch keine Tagesziele': 'No daily goals yet', 'Noch keine Wochenziele': 'No weekly goals yet',
-  'Noch keine Monatsziele': 'No monthly goals yet', 'Noch keine Lebensziele': 'No life goals yet',
+  'Noch keine Monatsziele': 'No monthly goals yet', 'Noch keine Lebensziele': 'No life goals yet', 'Noch keine Jahresziele': 'No yearly goals yet',
   'seit gestern offen': 'open since yesterday', 'seit {n} Tagen offen': 'open for {n} days',
   'Erreicht': 'Achieved', 'Erreicht am {d}': 'Achieved on {d}', 'von {n}': 'from {n}',
   'Noch {n} {u}': '{n} {u} to go', 'Wert erreicht – abhaken': 'Target reached – tick it off',
   '{a} von {b} Schritten': '{a} of {b} steps', 'bis {d}': 'by {d}', 'noch {n} Tage': '{n} days left',
-  'heute': 'today', 'diese Woche': 'this week', 'diesen Monat': 'this month', 'im Leben': 'in life', 'dein Leben': 'your life',
+  'heute': 'today', 'diese Woche': 'this week', 'diesen Monat': 'this month', 'im Leben': 'in life', 'dieses Jahr': 'this year', 'dein Leben': 'your life',
   'Meine Ziele': 'My goals', 'Familie': 'Family', 'Nächstes Ziel': 'Next goal',
   'Alles geschafft': 'All done', 'Noch frei': 'Nothing yet', 'Stark gemacht': 'Well done',
   'Tippe auf + für ein Ziel': 'Tap + to add a goal',
@@ -98,6 +98,7 @@ const EN = {
   'Ein Tagesziel – bis heute Abend.': 'A daily goal – until tonight.',
   'Ein Wochenziel – bis Sonntag.': 'A weekly goal – until Sunday.',
   'Ein Monatsziel – bis Monatsende.': 'A monthly goal – until the end of the month.',
+  'Ein Jahresziel – bis Silvester.': 'A yearly goal – until New Year’s Eve.',
   'Ein Lebensziel – ohne Frist, in deinem Tempo.': 'A life goal – no deadline, at your own pace.',
   'Symbol': 'Icon', 'Art': 'Type', 'Mit Zahl': 'With number', 'Mit Schritten': 'With steps',
   'Zielwert': 'Target', 'Einheit': 'Unit', 'Aktueller Stand': 'Current value', 'Schritte': 'Steps',
