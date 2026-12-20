@@ -422,3 +422,83 @@ html.no-motion .sp-btn i { animation: load var(--load, 7s) linear forwards !impo
 @media (prefers-reduced-motion: reduce) {
   #app.enter { animation: none; }
 }
+
+/* ---------- Jelly-Karten: weich, glänzend, wackeln beim Antippen wie Wackelpudding ---------- */
+.goal {
+  position: relative; isolation: isolate; border-radius: 30px; transform-origin: 50% 65%;
+  background: var(--card);
+  background: linear-gradient(172deg, color-mix(in srgb, var(--accent) 14%, var(--card)) 0%, var(--card) 52%, color-mix(in srgb, #000 14%, var(--card)) 100%);
+  border-color: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,.12),
+    inset 0 -12px 20px -10px rgba(0,0,0,.4),
+    0 14px 26px -16px rgba(0,0,0,.75);
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
+}
+.goal::before { /* weiches Glanzlicht oben, wie auf Gelee */
+  content: ''; position: absolute; left: 8%; right: 8%; top: 2px; height: 28px; border-radius: 28px 28px 50% 50% / 28px 28px 100% 100%; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,0));
+}
+.goal.focus { box-shadow: 0 0 0 4px var(--accent-soft), inset 0 1.5px 0 rgba(255,255,255,.12), inset 0 -12px 20px -10px rgba(0,0,0,.4), 0 14px 26px -16px rgba(0,0,0,.75); }
+.goal.done { background: transparent; box-shadow: none; border-color: var(--hair); }
+.goal.done::before { display: none; }
+.goal:active { transform: scale(1.025, .965); transition: transform .12s ease-out; }
+.goal.jelly { animation: jelly .72s both; }
+.goal.completing.jelly { animation: jelly .72s both, complete .6s .25s var(--soft) forwards; }
+@keyframes jelly {
+  0%   { transform: scale(1.035, .955); }
+  28%  { transform: scale(.965, 1.04); }
+  46%  { transform: scale(1.02, .98); }
+  64%  { transform: scale(.99, 1.012); }
+  82%  { transform: scale(1.004, .997); }
+  100% { transform: none; }
+}
+
+/* Sortieren */
+.list.sorting .goal:not(.lifted) { transition: transform .28s var(--soft); }
+.goal.lifted { z-index: 5; transition: none; box-shadow: 0 0 0 2px var(--accent-line), 0 26px 44px -14px rgba(0,0,0,.85); }
+.sort-hint { color: var(--dim); font-size: 12.5px; text-align: center; margin: 12px 0 0; }
+
+/* Schnell-Knopf neben dem Blubber-Balken */
+.bar-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.bar-row .bar.sm { flex: 1; margin-top: 0; }
+.quick {
+  flex: none; height: 30px; padding: 0 12px; border-radius: 99px; white-space: nowrap;
+  background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08); transition: transform .15s var(--soft);
+}
+.quick:active { transform: scale(.9); }
+
+/* Serie oben rechts */
+.head > .head-actions { display: flex; flex-direction: row; align-items: center; gap: 8px; flex: none; }
+.streak {
+  height: 44px; padding: 0 14px 0 11px; border-radius: 99px; display: flex; align-items: center; gap: 5px;
+  background: var(--card); border: 1px solid var(--hair); color: var(--muted); font-weight: 700; font-size: 16px;
+}
+.streak.hot { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+
+/* Statistik */
+.stat-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+.stat { background: var(--well); border-radius: 20px; padding: 14px 8px 12px; text-align: center; }
+.stat span { display: block; color: var(--accent); height: 20px; }
+.stat b { display: block; font-size: 26px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+.stat small { color: var(--dim); font-size: 11.5px; line-height: 1.25; display: block; margin-top: 2px; }
+.stat.hot { background: var(--accent-soft); }
+.heat-wd, .heat-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.heat-wd span { text-align: center; color: var(--dim); font-size: 11px; font-weight: 600; padding-bottom: 5px; }
+.heat-grid span { position: relative; aspect-ratio: 1; border-radius: 10px; background: var(--well); overflow: hidden; display: grid; place-items: center; }
+.heat-grid span.blank { background: transparent; }
+.heat-grid span i { position: absolute; inset: 0; background: var(--accent); }
+.heat-grid span em { position: relative; font-style: normal; font-size: 11.5px; color: var(--dim); }
+.heat-grid span.has em { color: var(--on-accent); font-weight: 700; }
+.heat-grid span.today { box-shadow: inset 0 0 0 1.5px var(--text); }
+.hrow { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; font-size: 13.5px; }
+.hrow span { width: 92px; color: var(--muted); flex: none; }
+.hrow .bar { flex: 1; margin: 0; height: 8px; }
+.hrow b { width: 22px; text-align: right; font-weight: 600; }
+.btn.with-icon { display: flex; align-items: center; justify-content: center; gap: 8px; }
+@media (max-width: 350px) {
+  .head h1 { font-size: 26px; white-space: nowrap; }
+  .streak { padding: 0 10px 0 8px; }
+  .head > .head-actions { gap: 6px; }
+}

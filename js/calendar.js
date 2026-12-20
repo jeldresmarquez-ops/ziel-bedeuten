@@ -174,12 +174,20 @@ function editEvent(ev, onDone, date) {
     <div class="field"><label>${t('Notiz (freiwillig)')}</label><textarea class="inp" id="e-note" maxlength="300" placeholder="${t('Ort, Details …')}">${esc(d.note)}</textarea></div>
     <div class="btns">
       <button class="btn" data-save>${isNew ? t('Termin speichern') : t('Änderungen speichern')}</button>
+      <button class="btn ghost with-icon" data-ics>${ICON.calAdd}<span>${t('In Handy-Kalender übernehmen')}</span></button>
       ${!isNew ? `<button class="btn danger" data-delete>${t('Termin löschen')}</button>` : ''}
+    </div>
+    <div class="hint" style="text-align:center">${t('Dein Handy erinnert dich dann – 30 Minuten vorher, bei ganztägigen Terminen um 9 Uhr.')}
     </div>`, { onClose: onDone });
   sheet.querySelectorAll('[data-color]').forEach(b => b.onclick = () => {
     d.color = b.dataset.color;
     sheet.querySelectorAll('[data-color]').forEach(x => x.classList.toggle('on', x === b));
   });
+  sheet.querySelector('[data-ics]').onclick = () => {
+    const title = sheet.querySelector('#e-title').value.trim();
+    if (!title) { toast(t('Bitte gib dem Termin einen Namen')); return; }
+    addToPhoneCalendar({ ...d, title, date: sheet.querySelector('#e-date').value || d.date, time: sheet.querySelector('#e-time').value, note: sheet.querySelector('#e-note').value.trim() });
+  };
   sheet.querySelector('[data-save]').onclick = () => {
     d.title = sheet.querySelector('#e-title').value.trim();
     d.date = sheet.querySelector('#e-date').value || d.date;
@@ -197,4 +205,45 @@ function editEvent(ev, onDone, date) {
     if (await confirmSheet(t('{x} löschen?', { x: quote(ev.title) }))) { db.events = db.events.filter(x => x.id !== ev.id); save(); toast(t('Termin gelöscht')); onDone?.(); }
   });
   if (isNew) setTimeout(() => sheet.querySelector('#e-title')?.focus(), 350);
+}
+
+// ---------- Termin in den Kalender des Handys übernehmen (.ics-Datei) ----------
+function icsFor(e) {
+  const clean = s => String(s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
+  const ymd = s => s.replace(/-/g, '');
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ziel bedeuten//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+    `UID:${e.id}@ziel-bedeuten`, `DTSTAMP:${stamp}`];
+  if (e.time) {
+    const [h, m] = e.time.split(':').map(Number);
+    const s = parse(e.date); s.setHours(h, m);
+    const en = new Date(s.getTime() + 60 * 60 * 1000);
+    const fmt = x => `${ymd(iso(x))}T${pad(x.getHours())}${pad(x.getMinutes())}00`;
+    lines.push(`DTSTART:${fmt(s)}`, `DTEND:${fmt(en)}`);
+  } else {
+    const next = parse(e.date); next.setDate(next.getDate() + 1);
+    lines.push(`DTSTART;VALUE=DATE:${ymd(e.date)}`, `DTEND;VALUE=DATE:${ymd(iso(next))}`);
+  }
+  lines.push(`SUMMARY:${clean(e.title)}`);
+  if (e.note) lines.push(`DESCRIPTION:${clean(e.note)}`);
+  lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${clean(e.title)}`, `TRIGGER:${e.time ? '-PT30M' : 'PT9H'}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR');
+  return lines.join('\r\n') + '\r\n';
+}
+
+async function addToPhoneCalendar(e) {
+  const name = (e.title.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 40) || 'termin') + '.ics';
+  const file = new File([icsFor(e)], name, { type: 'text/calendar' });
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // iPhone: Datei öffnen → „Zum Kalender hinzufügen“. Android: Datei laden und mit der Kalender-App öffnen.
+  if (ios) {
+    location.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(icsFor(e));
+    return;
+  }
+  try {
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: e.title }); return; }
+  } catch (err) { if (err.name === 'AbortError') return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(t('Kalender-Datei geladen'), t('Tippe sie an, um den Termin in deinen Kalender zu übernehmen.'));
 }

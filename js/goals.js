@@ -2,6 +2,7 @@ import { db, save, uid, todayIso, fmtShort, fmtLong, daysUntil, num, HORIZONS, d
 import { esc, ICON, GOAL_ICONS, tile, openSheet, toast, confirmSheet, haptic } from './ui.js';
 import { quoteOfDay, randomQuote } from './quotes.js';
 import { t, lang, quote } from './i18n.js';
+import { logDone, streak, openStats } from './stats.js';
 
 let quoteOffset = 0;
 const hName = h => t((HORIZONS.find(x => x[0] === h) || HORIZONS[3])[2]);
@@ -13,6 +14,41 @@ export function progress(g) {
   if (g.kind === 'schritte' && g.steps?.length) return g.steps.filter(s => s.done).length / g.steps.length;
   return g.done ? 1 : 0;
 }
+const REPEAT_NAME = { tag: 'täglich', woche: 'wöchentlich', monat: 'monatlich', jahr: 'jährlich' };
+const REPEAT_BTN = { tag: 'Jeden Tag', woche: 'Jede Woche', monat: 'Jeden Monat', jahr: 'Jedes Jahr' };
+
+// Wiederkehrende Ziele: Ist der Zeitraum vorbei, kommt das Ziel frisch und offen zurück.
+export function rollRecurring() {
+  const today = todayIso();
+  let changed = false;
+  db.goals.forEach(g => {
+    if (!g.repeat || !g.deadline || g.horizon === 'leben' || g.deadline >= today) return;
+    g.done = false; g.doneAt = null;
+    if (g.kind === 'zahl') g.current = 0;
+    if (g.kind === 'schritte') (g.steps || []).forEach(s => { s.done = false; });
+    g.deadline = deadlineFor(g.horizon);
+    changed = true;
+  });
+  if (changed) save();
+}
+
+// Vorschlag für den Schnell-Knopf: etwa ein Zwanzigstel des Ziels, auf eine runde Zahl
+function niceStep(target) {
+  const raw = (Number(target) || 0) / 20;
+  if (raw <= 1) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const f = raw / p;
+  return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p;
+}
+const quickStep = g => Number(g.quick) > 0 ? Number(g.quick) : niceStep(g.target);
+
+// Kurzes Wackeln wie Wackelpudding
+export function jelly(el) {
+  if (!el) return;
+  el.classList.remove('jelly'); void el.offsetWidth; el.classList.add('jelly');
+  clearTimeout(el._jt); el._jt = setTimeout(() => el.classList.remove('jelly'), 750);
+}
+
 const hasBar = g => (g.kind === 'zahl' && g.target > 0) || (g.kind === 'schritte' && g.steps?.length);
 
 // Welche Ziele gehören in welchen Reiter? Erledigte aus vergangenen Zeiträumen verschwinden,
@@ -44,12 +80,15 @@ function metaText(g) {
   if (late) parts.push(late);
   else if (g.horizon === 'woche' && g.deadline) parts.push(t('bis {d}', { d: fmtLong(g.deadline).split(',')[0] }));
   else if ((g.horizon === 'monat' || g.horizon === 'jahr') && g.deadline) parts.push(t('noch {n} Tage', { n: Math.max(0, daysUntil(g.deadline)) + 1 }));
+  if (g.repeat && g.horizon !== 'leben') parts.push(t(REPEAT_NAME[g.horizon]));
   if (!parts.length) parts.push(g.note ? esc(g.note.split('\n')[0]) : hName(g.horizon));
   return parts.join(' · ');
 }
 
 export function renderGoals(el) {
+  rollRecurring();
   const h = db.ui.horizon || 'tag';
+  const st = streak();
   const all = db.goals.filter(g => inHorizon(g, h));
   const open = all.filter(g => !g.done);
   const done = all.filter(g => g.done).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
@@ -63,7 +102,10 @@ export function renderGoals(el) {
   el.innerHTML = `
     <header class="head">
       <div><h1>${t('Meine Ziele')}</h1><p>${fmtLong(todayIso())}</p></div>
-      <button class="icon-btn" id="family" aria-label="${t('Familie')}">${ICON.people}</button>
+      <div class="head-actions">
+        <button class="streak ${st ? 'hot' : ''}" id="streak" aria-label="${t('Statistik')}">${ICON.flame}<b>${st}</b></button>
+        <button class="icon-btn" id="family" aria-label="${t('Familie')}">${ICON.people}</button>
+      </div>
     </header>
 
     <div class="seg horizons">
@@ -95,16 +137,38 @@ export function renderGoals(el) {
       ${open.map(g => goalCard(g, next && g.id === next.id)).join('')}
       ${!open.length ? emptyState(h, total) : ''}
     </div>
+    ${open.length > 1 ? `<div class="sort-hint">${t('Ziel gedrückt halten und ziehen, um die Reihenfolge zu ändern.')}</div>` : ''}
     ${done.length ? `<div class="section small"><h2>${t('Erledigt')}</h2><span class="section-sub">${done.length}</span></div>
       <div class="list">${done.map(g => goalCard(g, false)).join('')}</div>` : ''}`;
 
   el.querySelector('#quote').onclick = () => { quoteOffset++; renderGoals(el); };
   el.querySelector('#family').onclick = () => openFamily(() => renderGoals(el));
+  el.querySelector('#streak').onclick = () => openStats(() => renderGoals(el));
   el.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { db.ui.horizon = b.dataset.h; save(); renderGoals(el); });
-  el.querySelectorAll('[data-goal]').forEach(c => c.onclick = e => {
-    if (e.target.closest('[data-check]')) return;
-    editGoal(db.goals.find(g => g.id === c.dataset.goal), () => renderGoals(el));
+  el.querySelectorAll('[data-goal]').forEach(c => {
+    c.addEventListener('pointerup', e => { if (!e.target.closest('[data-check],[data-quick]') && !sorting) jelly(c); });
+    c.onclick = e => {
+      if (e.target.closest('[data-check],[data-quick]') || justSorted) return;
+      const g = db.goals.find(x => x.id === c.dataset.goal);
+      setTimeout(() => editGoal(g, () => renderGoals(el)), document.documentElement.classList.contains('no-motion') ? 0 : 160);
+    };
   });
+  el.querySelectorAll('[data-quick]').forEach(b => b.onclick = () => {
+    const g = db.goals.find(x => x.id === b.dataset.quick);
+    const card = b.closest('.goal');
+    g.current = Math.round(((Number(g.current) || 0) + quickStep(g)) * 100) / 100;
+    save(); haptic(); jelly(card);
+    card.querySelector('.meta').innerHTML = metaText(g);
+    const bar = card.querySelector('.bar i');
+    if (bar) bar.style.width = Math.round(progress(g) * 100) + '%';
+    if (g.current >= g.target) {
+      setDone(g, true);
+      card.querySelector('[data-check]').classList.add('on', 'draw');
+      card.classList.add('completing');
+      setTimeout(() => renderGoals(el), 900);
+    }
+  });
+  enableSort(el.querySelector('#goal-list'), () => renderGoals(el));
   el.querySelectorAll('[data-check]').forEach(b => b.onclick = () => {
     const g = db.goals.find(x => x.id === b.dataset.check);
     const card = b.closest('.goal');
@@ -112,6 +176,7 @@ export function renderGoals(el) {
     if (g.done) {
       b.classList.add('on', 'draw');
       card.classList.add('completing');
+      jelly(card);
       setTimeout(() => renderGoals(el), 650);
     } else renderGoals(el);
   });
@@ -125,7 +190,7 @@ function goalCard(g, focus) {
       <div class="body">
         <div class="title">${esc(g.title)}</div>
         <div class="meta">${metaText(g)}</div>
-        ${hasBar(g) && !g.done ? `<div class="bar sm"><i data-w="${Math.round(progress(g) * 100)}%"></i></div>` : ''}
+        ${hasBar(g) && !g.done ? `<div class="bar-row"><div class="bar sm"><i data-w="${Math.round(progress(g) * 100)}%"></i></div>${g.kind === 'zahl' ? `<button class="quick" data-quick="${g.id}">+${num(quickStep(g))}${g.unit ? ' ' + esc(g.unit) : ''}</button>` : ''}</div>` : ''}
       </div>
       <button class="check ${g.done ? 'on' : ''}" data-check="${g.id}" aria-label="${t('Abhaken')}">${ICON.check}</button>
     </div>`;
@@ -137,6 +202,7 @@ function emptyState(h, total) {
 }
 
 export function setDone(g, done) {
+  logDone(g, done, g.doneAt);
   g.done = done;
   g.doneAt = done ? todayIso() : null;
   save();
@@ -167,6 +233,10 @@ export function editGoal(goal, onDone) {
         <div class="seg">${HORIZONS.map(([k]) => `<button class="${d.horizon === k ? 'on' : ''}" data-hz="${k}">${segName(k)}</button>`).join('')}</div>
         <div class="hint">${t({ tag: 'Ein Tagesziel – bis heute Abend.', woche: 'Ein Wochenziel – bis Sonntag.', monat: 'Ein Monatsziel – bis Monatsende.', jahr: 'Ein Jahresziel – bis Silvester.', leben: 'Ein Lebensziel – ohne Frist, in deinem Tempo.' }[d.horizon])}</div>
       </div>
+      ${d.horizon !== 'leben' ? `<div class="field"><label>${t('Wiederholen')}</label>
+        <div class="seg"><button class="${d.repeat ? '' : 'on'}" data-rep="0">${t('Einmalig')}</button><button class="${d.repeat ? 'on' : ''}" data-rep="1">${t(REPEAT_BTN[d.horizon])}</button></div>
+        <div class="hint">${d.repeat ? t('Das Ziel kommt nach Ablauf automatisch wieder – frisch und offen.') : t('Das Ziel gilt nur dieses eine Mal.')}</div>
+      </div>` : ''}
       <div class="field"><label>${t('Symbol')}</label><div class="icons">${Object.keys(GOAL_ICONS).map(k => `<button class="${k === d.icon ? 'on' : ''}" data-icon="${k}" aria-label="${k}">${tile(k, 44)}</button>`).join('')}</div></div>
       <div class="field"><label>${t('Art')}</label>
         <div class="seg">${[['einfach', 'Abhaken'], ['zahl', 'Mit Zahl'], ['schritte', 'Mit Schritten']].map(([k, label]) => `<button class="${d.kind === k ? 'on' : ''}" data-kind="${k}">${t(label)}</button>`).join('')}</div>
@@ -178,7 +248,9 @@ export function editGoal(goal, onDone) {
         </div>
         <div class="field"><label>${t('Aktueller Stand')}</label>
           <div class="stepper"><button data-add="-1">−</button><input class="inp" id="g-current" type="number" inputmode="decimal" placeholder="0" value="${esc(d.current)}"><button data-add="1">+</button></div>
-        </div>` : ''}
+        </div>
+        <div class="field"><label>${t('Schnell-Knopf auf der Karte')}</label><input class="inp" id="g-quick" type="number" inputmode="decimal" min="0" placeholder="${num(niceStep(d.target))}" value="${esc(d.quick || '')}">
+          <div class="hint">${t('So viel kommt mit einem Tipp auf den Plus-Knopf der Karte dazu. Leer lassen = automatisch.')}</div></div>` : ''}
       ${d.kind === 'schritte' ? `
         <div class="field"><label>${t('Schritte')}</label>
           <div class="steps">${d.steps.map((s, i) => `<div class="step ${s.done ? 'done' : ''}"><button class="check ${s.done ? 'on' : ''}" data-step="${i}">${ICON.check}</button><span>${esc(s.text)}</span><button class="x" data-del-step="${i}" aria-label="${t('Entfernen')}">${ICON.close}</button></div>`).join('')}</div>
@@ -200,6 +272,7 @@ export function editGoal(goal, onDone) {
       d.target = v('g-target') ?? d.target;
       d.unit = v('g-unit') ?? d.unit;
       d.current = v('g-current') ?? d.current;
+      d.quick = v('g-quick') ?? d.quick;
     }
   };
 
@@ -209,6 +282,7 @@ export function editGoal(goal, onDone) {
     on('[data-icon]', b => { d.icon = b.dataset.icon; root.querySelectorAll('[data-icon]').forEach(x => x.classList.toggle('on', x === b)); });
     on('[data-hz]', b => { d.horizon = b.dataset.hz; draw(); });
     on('[data-kind]', b => { d.kind = b.dataset.kind; draw(); });
+    on('[data-rep]', b => { d.repeat = b.dataset.rep === '1'; draw(); });
     on('[data-add]', b => { d.current = String(Math.max(0, (parseFloat(d.current) || 0) + Number(b.dataset.add))); root.querySelector('#g-current').value = d.current; });
     on('[data-step]', b => { const s = d.steps[b.dataset.step]; s.done = !s.done; draw(); });
     on('[data-del-step]', b => { d.steps.splice(Number(b.dataset.delStep), 1); draw(); });
@@ -252,6 +326,8 @@ function normalize(d) {
     target: d.kind === 'zahl' ? Math.max(0, parseFloat(d.target) || 0) : 0,
     current: d.kind === 'zahl' ? Math.max(0, parseFloat(d.current) || 0) : 0,
     unit: (d.unit || '').trim(),
+    quick: d.kind === 'zahl' ? Math.max(0, parseFloat(d.quick) || 0) : 0,
+    repeat: d.horizon !== 'leben' && !!d.repeat,
     steps: d.steps || [],
     note: (d.note || '').trim(),
   };
@@ -331,4 +407,78 @@ function receiveGoal(onDone) {
     if (!s) { toast(t('Kein Ziel gefunden'), t('Bitte die ganze Nachricht einfügen.')); return; }
     close(); acceptShared(s, onDone);
   };
+}
+
+// ---------- Sortieren: Ziel gedrückt halten und ziehen ----------
+let sorting = false, justSorted = false;
+document.addEventListener('touchmove', e => { if (sorting) e.preventDefault(); }, { passive: false });
+
+function enableSort(list, onDone) {
+  if (!list) return;
+  const cards = () => [...list.querySelectorAll('.goal')];
+  list.querySelectorAll('.goal').forEach(card => {
+    card.addEventListener('pointerdown', e => {
+      if (e.button || e.target.closest('[data-check],[data-quick]') || cards().length < 2) return;
+      const sx = e.clientX, sy = e.clientY, pid = e.pointerId;
+      let timer = null;
+      const off = () => { clearTimeout(timer); card.removeEventListener('pointermove', move0); card.removeEventListener('pointerup', off); card.removeEventListener('pointercancel', off); };
+      const move0 = ev => { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 8) off(); };
+      card.addEventListener('pointermove', move0); card.addEventListener('pointerup', off); card.addEventListener('pointercancel', off);
+      timer = setTimeout(() => { off(); start(card, sy, pid); }, 380);
+    });
+  });
+
+  function start(card, startY, pid) {
+    const all = cards();
+    const from = all.indexOf(card);
+    const rects = all.map(c => c.getBoundingClientRect());
+    const gap = rects.length > 1 ? rects[1].top - rects[0].bottom : 10;
+    const step = rects[from].height + gap;
+    let to = from;
+    sorting = true;
+    list.classList.add('sorting');
+    card.classList.add('lifted');
+    haptic();
+    try { card.setPointerCapture(pid); } catch { /* egal */ }
+    const centerFrom = rects[from].top + rects[from].height / 2;
+
+    const move = ev => {
+      if (ev.pointerId !== pid) return;
+      const dy = ev.clientY - startY;
+      card.style.transform = `translateY(${dy}px) scale(1.03)`;
+      const c = centerFrom + dy;
+      to = 0;
+      all.forEach((o, i) => { if (i !== from && rects[i].top + rects[i].height / 2 < c) to++; });
+      all.forEach((o, i) => {
+        if (o === card) return;
+        let shift = 0;
+        if (from < to && i > from && i <= to) shift = -step;
+        if (from > to && i >= to && i < from) shift = step;
+        o.style.transform = shift ? `translateY(${shift}px)` : '';
+      });
+      // am Rand mitscrollen
+      if (ev.clientY < 90) scrollBy(0, -10); else if (ev.clientY > innerHeight - 130) scrollBy(0, 10);
+    };
+    const end = () => {
+      card.removeEventListener('pointermove', move);
+      card.removeEventListener('pointerup', end);
+      card.removeEventListener('pointercancel', end);
+      sorting = false;
+      justSorted = true; setTimeout(() => { justSorted = false; }, 350);
+      if (to !== from) {
+        const ids = all.map(c => c.dataset.goal);
+        const [moved] = ids.splice(from, 1);
+        ids.splice(to, 0, moved);
+        // Ziele an ihren bisherigen Plätzen in der Gesamtliste neu anordnen
+        const slots = ids.map(id => db.goals.findIndex(g => g.id === id)).sort((a, b) => a - b);
+        const objs = ids.map(id => db.goals.find(g => g.id === id));
+        slots.forEach((slot, i) => { db.goals[slot] = objs[i]; });
+        save();
+      }
+      onDone();
+    };
+    card.addEventListener('pointermove', move);
+    card.addEventListener('pointerup', end);
+    card.addEventListener('pointercancel', end);
+  }
 }

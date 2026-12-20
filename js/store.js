@@ -2,7 +2,7 @@
 import { lang, months, wdLong } from './i18n.js';
 const KEY = 'zielbedeuten.v1';
 
-const empty = () => ({ goals: [], events: [], notes: [], ui: { tab: 'ziele', horizon: 'tag', calMode: 'monat', name: '' } });
+const empty = () => ({ goals: [], events: [], notes: [], log: [], ui: { tab: 'ziele', horizon: 'tag', calMode: 'monat', name: '' } });
 
 function load() {
   try {
@@ -10,7 +10,7 @@ function load() {
     if (!raw) return empty();
     const d = JSON.parse(raw);
     const e = empty();
-    return { goals: d.goals || [], events: d.events || [], notes: d.notes || [], ui: { ...e.ui, ...(d.ui || {}) } };
+    return { goals: d.goals || [], events: d.events || [], notes: d.notes || [], log: d.log || [], ui: { ...e.ui, ...(d.ui || {}) } };
   } catch { return empty(); }
 }
 
@@ -25,6 +25,7 @@ export function replaceAll(data) {
   db.goals = Array.isArray(data.goals) ? data.goals : [];
   db.events = Array.isArray(data.events) ? data.events : [];
   db.notes = Array.isArray(data.notes) ? data.notes : [];
+  db.log = Array.isArray(data.log) ? data.log : [];
   db.ui = { ...e.ui, ...(data.ui || {}) };
   save();
 }
