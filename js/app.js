@@ -16,7 +16,7 @@ import { renderCalendar, newEvent } from './calendar.js';
 import { renderNotes, newNote } from './notes.js';
 
 // Muss zur VERSION in sw.js passen (bei jedem Update beide erhöhen).
-export const VERSION = 'zb-v1.7.0';
+export const VERSION = 'zb-v1.7.1';
 
 const TABS = [
   { id: 'ziele', label: 'Ziele', icon: ICON.target, render: renderGoals, add: newGoal },
