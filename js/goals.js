@@ -190,8 +190,7 @@ const GRIP = '<svg viewBox="0 0 12 20" width="12" height="20" fill="currentColor
 function goalCard(g, focus) {
   return `
     <div class="card goal ${g.done ? 'done' : 'blob'} ${focus ? 'focus' : ''}" data-goal="${g.id}" role="button">
-      ${g.done ? '' : `<span class="bub b1"></span><span class="bub b2"></span><span class="bub b3"></span>
-      <span class="grip" data-grip aria-label="${t('Verschieben')}">${GRIP}</span>`}
+      ${g.done ? '' : `<span class="grip" data-grip aria-label="${t('Verschieben')}">${GRIP}</span>`}
       ${tile(g.icon)}
       <div class="body">
         <div class="title">${esc(g.title)}</div>
