@@ -46,7 +46,8 @@ const EN = {
 
   // Mehr / Einstellungen
   'Sicherung, Updates & Infos': 'Backup, updates & info',
-  'Sprache': 'Language',
+  'Sprache': 'Language', 'Animationen': 'Animations', 'An': 'On', 'Aus': 'Off',
+  'Seitenwechsel, Farbübergänge und Blubber-Balken. Bei „Aus“ ist alles ruhig und ändert sich sofort.': 'Page changes, color fades and bubble bars. With “Off” everything is calm and changes instantly.',
   'Design': 'Design', 'Knöpfe & Akzente': 'Buttons & accents', 'Hintergrund': 'Background', 'App-Icon': 'App icon',
   'Ändert das Icon in der App sofort. Das Symbol auf dem Home-Bildschirm legt das Handy beim Installieren fest – es bleibt, bis die App neu hinzugefügt wird.':
     'Changes the icon inside the app right away. The phone sets the home screen icon when the app is installed – it stays until the app is added again.',

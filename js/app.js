@@ -6,12 +6,16 @@ import { applyTheme, ACCENTS, BACKGROUNDS, DEFAULT_THEME } from './theme.js';
 import { t, lang, setLang, quote } from './i18n.js';
 
 setLang(db.ui.lang);
+// Animationen an/aus (Standard: an)
+const motion = () => db.ui.motion !== false;
+const applyMotion = () => document.documentElement.classList.toggle('no-motion', !motion());
+applyMotion();
 applyTheme(db.ui.theme);
 import { renderCalendar, newEvent } from './calendar.js';
 import { renderNotes, newNote } from './notes.js';
 
 // Muss zur VERSION in sw.js passen (bei jedem Update beide erhöhen).
-export const VERSION = 'zb-v1.4.0';
+export const VERSION = 'zb-v1.5.0';
 
 const TABS = [
   { id: 'ziele', label: 'Ziele', icon: ICON.target, render: renderGoals, add: newGoal },
@@ -48,6 +52,7 @@ function go(id) {
   const from = TABS.findIndex(t => t.id === db.ui.tab);
   const to = TABS.findIndex(t => t.id === id);
   const dir = to > from ? 'r' : 'l';
+  if (!motion()) { db.ui.tab = id; save(); scrollTo(0, 0); render(); return; }
   // Sanft: alte Seite blendet kurz aus, neue blendet weich ein
   busy = true;
   db.ui.tab = id; save();
@@ -86,6 +91,9 @@ function renderMore(sheet) {
       <div class="field" style="margin-bottom:0"><label>${t('App-Icon')}</label><div class="icon-pick">${Object.entries(ACCENTS).map(([k, a]) => `<button class="${theme().icon === k ? 'on' : ''}" data-icon-color="${k}" aria-label="${t(a.name)}"><img src="icons/farben/${k}-192.png" alt=""></button>`).join('')}</div>
         <div class="hint">${t('Ändert das Icon in der App sofort. Das Symbol auf dem Home-Bildschirm legt das Handy beim Installieren fest – es bleibt, bis die App neu hinzugefügt wird.')}</div></div>
     </div>
+    <div class="section small"><h2>${t('Animationen')}</h2></div>
+    <div class="seg" style="margin-bottom:8px"><button class="${motion() ? 'on' : ''}" data-motion="on">${t('An')}</button><button class="${motion() ? '' : 'on'}" data-motion="off">${t('Aus')}</button></div>
+    <div class="hint" style="margin:0 4px 6px">${t('Seitenwechsel, Farbübergänge und Blubber-Balken. Bei „Aus“ ist alles ruhig und ändert sich sofort.')}</div>
     <div class="section small"><h2>${t('Allgemein')}</h2></div>
     <button class="card settings-item" data-update><span class="si">${ICON.refresh}</span><div><b>${t('Nach Updates suchen')}</b><small>${t('Neue Funktionen holen')}</small></div></button>
     <button class="card settings-item" data-export><span class="si">${ICON.download}</span><div><b>${t('Sicherung speichern')}</b><small>${t('Alle Ziele, Termine & Notizen als Datei')}</small></div></button>
@@ -96,8 +104,12 @@ function renderMore(sheet) {
 
   const pick = (attr, key) => sheet.querySelectorAll(`[${attr}]`).forEach(b => b.onclick = () => {
     db.ui.theme = { ...theme(), [key]: b.getAttribute(attr) };
-    save(); applyTheme(db.ui.theme, { animate: true });
+    save(); applyTheme(db.ui.theme, { animate: motion() });
     sheet.querySelectorAll(`[${attr}]`).forEach(x => x.classList.toggle('on', x === b));
+  });
+  sheet.querySelectorAll('[data-motion]').forEach(b => b.onclick = () => {
+    db.ui.motion = b.dataset.motion === 'on'; save(); applyMotion();
+    sheet.querySelectorAll('[data-motion]').forEach(x => x.classList.toggle('on', x === b));
   });
   sheet.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => {
     if (b.dataset.lang === lang) return;

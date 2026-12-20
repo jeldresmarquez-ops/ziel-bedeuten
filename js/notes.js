@@ -40,7 +40,7 @@ function editNote(note, onDone) {
   let stored = !isNew;
   const { sheet, close } = openSheet(`
     <div class="sheet-h">
-      <div class="colors" style="gap:8px">${COLORS.map(([c, n]) => `<button style="background:${c};width:28px;height:28px" class="${c === note.color ? 'on' : ''}" data-color="${c}" aria-label="${t(n)}"></button>`).join('')}</div>
+      <div class="colors" style="gap:8px">${COLORS.map(([c, n]) => `<button style="background:${c};width:32px;height:32px" class="${c === note.color ? 'on' : ''}" data-color="${c}" aria-label="${t(n)}"></button>`).join('')}</div>
       <button class="icon-btn" data-close aria-label="${t('Fertig')}" style="color:var(--accent)">${ICON.check}</button>
     </div>
     <input class="note-title" id="n-title" maxlength="100" placeholder="${t('Titel')}" value="${esc(note.title)}">
