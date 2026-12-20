@@ -225,7 +225,9 @@ input, textarea, select { font: inherit; color: var(--text); }
 }
 @media (max-width: 340px) { .day .n { width: 28px; height: 28px; font-size: 14px; } .cal { padding: 14px 8px 10px; } }
 .day.out { color: var(--out); }
-.day .n { width: 30px; height: 30px; border-radius: 99px; display: grid; place-items: center; }
+.day .n { width: 30px; max-width: 100%; height: 30px; border-radius: 99px; display: grid; place-items: center; }
+.grid, .wd { width: 100%; }
+.day { overflow: hidden; -webkit-appearance: none; appearance: none; }
 .day.today .n { background: var(--accent); color: var(--on-accent); font-weight: 700; }
 .day.sel { background: var(--accent-soft); }
 .dots { display: flex; gap: 3px; margin-top: 3px; height: 5px; }
