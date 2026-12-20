@@ -2,12 +2,12 @@
 // Die App-Dateien liegen in einem festen Cache und werden immer von dort geladen.
 // Neue Versionen kommen nur an, wenn man in der App auf „Nach Updates suchen“ → „Jetzt aktualisieren“ tippt.
 // VERSION muss zu VERSION in js/app.js passen – bei jedem Update beide erhöhen.
-const VERSION = 'zb-v1.6.0';
+const VERSION = 'zb-v1.7.0';
 const APP_CACHE = 'zb-app';
 const FONT_CACHE = 'zb-fonts';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/app.js', 'js/theme.js', 'js/i18n.js', 'js/store.js', 'js/ui.js', 'js/quotes.js', 'js/goals.js', 'js/calendar.js', 'js/notes.js', 'js/stats.js',
+  'js/app.js', 'js/theme.js', 'js/i18n.js', 'js/store.js', 'js/ui.js', 'js/quotes.js', 'js/goals.js', 'js/calendar.js', 'js/notes.js', 'js/stats.js', 'js/jelly.js',
   'icons/favicon-64.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
 ];
 

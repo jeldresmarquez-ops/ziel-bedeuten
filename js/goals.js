@@ -3,6 +3,7 @@ import { esc, ICON, GOAL_ICONS, tile, openSheet, toast, confirmSheet, haptic } f
 import { quoteOfDay, randomQuote } from './quotes.js';
 import { t, lang, quote } from './i18n.js';
 import { logDone, streak, openStats } from './stats.js';
+import { attachJelly } from './jelly.js';
 
 let quoteOffset = 0;
 const hName = h => t((HORIZONS.find(x => x[0] === h) || HORIZONS[3])[2]);
@@ -137,7 +138,7 @@ export function renderGoals(el) {
       ${open.map(g => goalCard(g, next && g.id === next.id)).join('')}
       ${!open.length ? emptyState(h, total) : ''}
     </div>
-    ${open.length > 1 ? `<div class="sort-hint">${t('Ziel gedrückt halten und ziehen, um die Reihenfolge zu ändern.')}</div>` : ''}
+    ${open.length > 1 ? `<div class="sort-hint">${t('Ziel an den Punkten links festhalten und hoch- oder runterschieben.')}</div>` : ''}
     ${done.length ? `<div class="section small"><h2>${t('Erledigt')}</h2><span class="section-sub">${done.length}</span></div>
       <div class="list">${done.map(g => goalCard(g, false)).join('')}</div>` : ''}`;
 
@@ -146,9 +147,9 @@ export function renderGoals(el) {
   el.querySelector('#streak').onclick = () => openStats(() => renderGoals(el));
   el.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { db.ui.horizon = b.dataset.h; save(); renderGoals(el); });
   el.querySelectorAll('[data-goal]').forEach(c => {
-    c.addEventListener('pointerup', e => { if (!e.target.closest('[data-check],[data-quick]') && !sorting) jelly(c); });
+    c.addEventListener('pointerup', e => { if (!e.target.closest('[data-check],[data-quick],[data-grip]') && !sorting) jelly(c); });
     c.onclick = e => {
-      if (e.target.closest('[data-check],[data-quick]') || justSorted) return;
+      if (e.target.closest('[data-check],[data-quick],[data-grip]') || justSorted) return;
       const g = db.goals.find(x => x.id === c.dataset.goal);
       setTimeout(() => editGoal(g, () => renderGoals(el)), document.documentElement.classList.contains('no-motion') ? 0 : 160);
     };
@@ -180,12 +181,17 @@ export function renderGoals(el) {
       setTimeout(() => renderGoals(el), 650);
     } else renderGoals(el);
   });
+  el.querySelectorAll('.goal.blob').forEach((c, i) => attachJelly(c, i * 2.3 + 1));
   requestAnimationFrame(() => requestAnimationFrame(() => { el.querySelectorAll('.bar i[data-w]').forEach(i => { i.style.width = i.dataset.w; }); el.querySelectorAll('.ring[data-p] .ring-fg').forEach(c => { c.style.strokeDashoffset = 100 - c.closest('.ring').dataset.p; }); }));
 }
 
+const GRIP = '<svg viewBox="0 0 12 20" width="12" height="20" fill="currentColor"><circle cx="3" cy="4" r="1.6"/><circle cx="9" cy="4" r="1.6"/><circle cx="3" cy="10" r="1.6"/><circle cx="9" cy="10" r="1.6"/><circle cx="3" cy="16" r="1.6"/><circle cx="9" cy="16" r="1.6"/></svg>';
+
 function goalCard(g, focus) {
   return `
-    <div class="card goal ${g.done ? 'done' : ''} ${focus ? 'focus' : ''}" data-goal="${g.id}" role="button">
+    <div class="card goal ${g.done ? 'done' : 'blob'} ${focus ? 'focus' : ''}" data-goal="${g.id}" role="button">
+      ${g.done ? '' : `<span class="bub b1"></span><span class="bub b2"></span><span class="bub b3"></span>
+      <span class="grip" data-grip aria-label="${t('Verschieben')}">${GRIP}</span>`}
       ${tile(g.icon)}
       <div class="body">
         <div class="title">${esc(g.title)}</div>
@@ -417,7 +423,14 @@ function enableSort(list, onDone) {
   if (!list) return;
   const cards = () => [...list.querySelectorAll('.goal')];
   list.querySelectorAll('.goal').forEach(card => {
+    // Am Griff: sofort ziehen, ohne langes Drücken
+    card.querySelector('[data-grip]')?.addEventListener('pointerdown', e => {
+      if (e.button || cards().length < 2) return;
+      e.preventDefault(); e.stopPropagation();
+      start(card, e.clientY, e.pointerId);
+    });
     card.addEventListener('pointerdown', e => {
+      if (e.target.closest('[data-grip]')) return;
       if (e.button || e.target.closest('[data-check],[data-quick]') || cards().length < 2) return;
       const sx = e.clientX, sy = e.clientY, pid = e.pointerId;
       let timer = null;

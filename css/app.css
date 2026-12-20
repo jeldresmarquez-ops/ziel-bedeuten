@@ -502,3 +502,68 @@ html.no-motion .sp-btn i { animation: load var(--load, 7s) linear forwards !impo
   .streak { padding: 0 10px 0 8px; }
   .head > .head-actions { gap: 6px; }
 }
+
+/* ---------- Jelly-Blasen (v1.7): offene Ziele als glänzende, wogende Gelee-Kissen ---------- */
+#goal-list { gap: 20px; padding: 10px 0 6px; }
+.goal.blob {
+  background: transparent; border: 0; box-shadow: none; overflow: visible;
+  padding: 20px 18px 20px 10px; gap: 12px;
+}
+.goal.blob::before { display: none; }
+.goal.blob.focus { box-shadow: none; }
+.jelly-bg { position: absolute; left: -14px; top: -14px; z-index: -1; pointer-events: none; overflow: visible; }
+.j-glow2 { fill: none; stroke: var(--accent); stroke-width: 26; stroke-opacity: .07; stroke-linejoin: round; }
+.j-glow { fill: none; stroke: var(--accent-light); stroke-width: 12; stroke-opacity: .18; stroke-linejoin: round; }
+.j-shine2 { fill: none; stroke: #fff; stroke-opacity: .6; stroke-width: 2.2; stroke-linecap: round; }
+.j-rim { fill: none; stroke: var(--accent-light); stroke-width: 2.2; stroke-opacity: .95; }
+.j-shine { fill: #fff; fill-opacity: .55; }
+.goal.blob.focus .j-glow { stroke-opacity: .3; stroke-width: 18; }
+.goal.blob.focus .j-rim { stroke-width: 2.8; }
+.goal.blob.lifted { box-shadow: none; }
+.goal.blob.lifted .j-glow { stroke-opacity: .45; stroke-width: 22; }
+
+.goal.blob .title { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.goal.blob .meta { color: rgba(255,255,255,.84); }
+.goal.blob .meta .late { color: #fff; font-weight: 600; }
+.goal.blob .tile { background: rgba(255,255,255,.2); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+.goal.blob .check { border-color: rgba(255,255,255,.85); }
+.goal.blob .check.on { background: #fff; border-color: #fff; color: var(--accent-deep); }
+.goal.blob .quick { background: rgba(255,255,255,.22); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.3); }
+
+/* Griff zum Verschieben */
+.grip {
+  position: relative; align-self: stretch; flex: none; width: 32px; margin: -14px -9px -14px -8px;
+  display: grid; place-items: center; color: rgba(255,255,255,.75);
+  touch-action: none; cursor: grab;
+}
+.grip:active { cursor: grabbing; color: #fff; }
+
+/* Schwebende Bläschen rund um die Ziele */
+.bub {
+  position: absolute; z-index: 1; pointer-events: none; border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 30%, rgba(255,255,255,.95) 0 9%, transparent 15%),
+    radial-gradient(circle, transparent 54%, var(--accent-light) 66%, var(--accent) 74%, transparent 80%);
+  opacity: .9;
+  animation: floaty 5.5s ease-in-out infinite;
+}
+.bub.b1 { width: 22px; height: 22px; top: -17px; left: 24%; }
+.bub.b2 { width: 14px; height: 14px; top: 34%; right: -14px; animation-duration: 4.2s; animation-delay: -1.5s; }
+.bub.b3 { width: 10px; height: 10px; bottom: -15px; right: 30%; animation-duration: 6.4s; animation-delay: -3s; }
+.goal.blob:nth-child(even) .bub.b1 { left: auto; right: 18%; }
+.goal.blob:nth-child(even) .bub.b2 { right: auto; left: -14px; }
+@keyframes floaty { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(2px, -7px); } }
+
+/* Der Balken bleibt schlicht – eigene, helle Farbe, kein Gelee-Look */
+.goal.blob .bar.sm { height: 12px; padding: 2px; background: rgba(0,0,0,.3); border: 0; }
+.goal.blob .bar.sm i { background: #fff; box-shadow: none; }
+.goal.blob .bar.sm i::before { display: none; }
+.goal.blob .bar.sm i::after {
+  background-image:
+    radial-gradient(circle at 7px 55%, color-mix(in srgb, var(--accent) 55%, transparent) 0 1.8px, transparent 2.4px),
+    radial-gradient(circle at 22px 40%, color-mix(in srgb, var(--accent) 40%, transparent) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 35px 60%, color-mix(in srgb, var(--accent) 50%, transparent) 0 2.2px, transparent 2.8px);
+  background-size: 46px 100%;
+  animation: bubbles2 5s linear infinite;
+}
+@keyframes bubbles2 { to { background-position: 46px 0; } }
