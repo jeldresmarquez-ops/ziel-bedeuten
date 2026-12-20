@@ -4,6 +4,7 @@ import { quoteOfDay, randomQuote } from './quotes.js';
 import { t, lang, quote } from './i18n.js';
 import { logDone, streak, openStats } from './stats.js';
 import { attachJelly } from './jelly.js';
+import { reminderDue, dismissReminder, openReminder } from './remind.js';
 
 let quoteOffset = 0;
 const hName = h => t((HORIZONS.find(x => x[0] === h) || HORIZONS[3])[2]);
@@ -100,6 +101,7 @@ export function renderGoals(el) {
   const counts = Object.fromEntries(HORIZONS.map(([k]) => [k, db.goals.filter(g => inHorizon(g, k) && !g.done).length]));
   const label = t({ tag: 'heute', woche: 'diese Woche', monat: 'diesen Monat', jahr: 'dieses Jahr', leben: 'im Leben' }[h]);
 
+  const todayOpen = db.goals.filter(g => inHorizon(g, 'tag') && !g.done).length;
   el.innerHTML = `
     <header class="head">
       <div><h1>${t('Meine Ziele')}</h1><p>${fmtLong(todayIso())}</p></div>
@@ -108,6 +110,8 @@ export function renderGoals(el) {
         <button class="icon-btn" id="family" aria-label="${t('Familie')}">${ICON.people}</button>
       </div>
     </header>
+
+    ${todayOpen && reminderDue() ? `<div class="card remind-banner"><span class="si">${ICON.bell}</span><div><b>${todayOpen === 1 ? t('Noch 1 Tagesziel offen') : t('Noch {n} Tagesziele offen', { n: todayOpen })}</b><small>${t('Ein kleiner Schritt reicht für heute.')}</small></div><button class="icon-btn" data-remind-x aria-label="${t('Schließen')}">${ICON.close}</button></div>` : ''}
 
     <div class="seg horizons">
       ${HORIZONS.map(([k, short]) => `<button class="${h === k ? 'on' : ''}" data-h="${k}">${t(short)}${counts[k] ? `<small>${counts[k]}</small>` : ''}</button>`).join('')}
@@ -144,6 +148,7 @@ export function renderGoals(el) {
 
   el.querySelector('#quote').onclick = () => { quoteOffset++; renderGoals(el); };
   el.querySelector('#family').onclick = () => openFamily(() => renderGoals(el));
+  el.querySelector('[data-remind-x]')?.addEventListener('click', () => { dismissReminder(); renderGoals(el); });
   el.querySelector('#streak').onclick = () => openStats(() => renderGoals(el));
   el.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { db.ui.horizon = b.dataset.h; save(); renderGoals(el); });
   el.querySelectorAll('[data-goal]').forEach(c => {

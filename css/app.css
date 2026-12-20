@@ -566,3 +566,12 @@ html.no-motion .sp-btn i { animation: load var(--load, 7s) linear forwards !impo
   animation: bubbles2 5s linear infinite;
 }
 @keyframes bubbles2 { to { background-position: 46px 0; } }
+
+/* ---------- Erinnerung (v1.8) ---------- */
+.remind-preview, .remind-banner { display: flex; align-items: center; gap: 12px; padding: 14px; margin: 4px 0 14px; text-align: left; }
+.remind-preview .si, .remind-banner .si { flex: none; width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.remind-preview b, .remind-banner b { display: block; font-size: 15px; }
+.remind-preview small, .remind-banner small { display: block; color: var(--dim); font-size: 13px; margin-top: 2px; }
+.remind-banner { border-color: var(--accent-line); margin: 0 0 14px; }
+.remind-banner > div { flex: 1; min-width: 0; }
+.remind-banner .icon-btn { flex: none; width: 34px; height: 34px; }

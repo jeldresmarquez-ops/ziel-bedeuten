@@ -230,17 +230,22 @@ function icsFor(e) {
   return lines.join('\r\n') + '\r\n';
 }
 
-async function addToPhoneCalendar(e) {
+function addToPhoneCalendar(e) {
   const name = (e.title.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 40) || 'termin') + '.ics';
-  const file = new File([icsFor(e)], name, { type: 'text/calendar' });
+  return shareIcs(icsFor(e), name, e.title);
+}
+
+// Kalender-Datei ans Handy geben (wird auch von der Erinnerung benutzt)
+export async function shareIcs(text, name, title) {
+  const file = new File([text], name, { type: 'text/calendar' });
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   // iPhone: Datei öffnen → „Zum Kalender hinzufügen“. Android: Datei laden und mit der Kalender-App öffnen.
   if (ios) {
-    location.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(icsFor(e));
+    location.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(text);
     return;
   }
   try {
-    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: e.title }); return; }
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title }); return; }
   } catch (err) { if (err.name === 'AbortError') return; }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file); a.download = name; a.click();

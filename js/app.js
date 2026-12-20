@@ -2,6 +2,7 @@ import { db, save, replaceAll, todayIso } from './store.js';
 import { ICON, esc, openSheet, closeSheet, toast, confirmSheet } from './ui.js';
 import { renderGoals, newGoal, parseShared, acceptShared, rollRecurring } from './goals.js';
 import { migrateLog, openStats } from './stats.js';
+import { openReminder, reminderLabel } from './remind.js';
 import { quoteOfDay } from './quotes.js';
 import { applyTheme, ACCENTS, BACKGROUNDS, DEFAULT_THEME } from './theme.js';
 import { t, lang, setLang, quote } from './i18n.js';
@@ -16,7 +17,7 @@ import { renderCalendar, newEvent } from './calendar.js';
 import { renderNotes, newNote } from './notes.js';
 
 // Muss zur VERSION in sw.js passen (bei jedem Update beide erhöhen).
-export const VERSION = 'zb-v1.7.2';
+export const VERSION = 'zb-v1.8.0';
 
 const TABS = [
   { id: 'ziele', label: 'Ziele', icon: ICON.target, render: renderGoals, add: newGoal },
@@ -97,6 +98,7 @@ function renderMore(sheet) {
     <div class="seg" style="margin-bottom:8px"><button class="${motion() ? 'on' : ''}" data-motion="on">${t('An')}</button><button class="${motion() ? '' : 'on'}" data-motion="off">${t('Aus')}</button></div>
     <div class="hint" style="margin:0 4px 6px">${t('Seitenwechsel, Farbübergänge und Blubber-Balken. Bei „Aus“ ist alles ruhig und ändert sich sofort.')}</div>
     <div class="section small"><h2>${t('Allgemein')}</h2></div>
+    <button class="card settings-item" data-remind><span class="si">${ICON.bell}</span><div><b>${t('Erinnerung')}</b><small>${reminderLabel()}</small></div></button>
     <button class="card settings-item" data-stats><span class="si">${ICON.chart}</span><div><b>${t('Statistik')}</b><small>${t('Serie, erreichte Ziele & dein stärkster Tag')}</small></div></button>
     <button class="card settings-item" data-update><span class="si">${ICON.refresh}</span><div><b>${t('Nach Updates suchen')}</b><small>${t('Neue Funktionen holen')}</small></div></button>
     <button class="card settings-item" data-export><span class="si">${ICON.download}</span><div><b>${t('Sicherung speichern')}</b><small>${t('Alle Ziele, Termine & Notizen als Datei')}</small></div></button>
@@ -122,6 +124,7 @@ function renderMore(sheet) {
   pick('data-accent', 'accent'); pick('data-bg', 'bg'); pick('data-icon-color', 'icon');
   sheet.querySelector('[data-update]').onclick = () => checkUpdate(close);
   sheet.querySelector('[data-stats]').onclick = () => openStats();
+  sheet.querySelector('[data-remind]').onclick = () => openReminder(render);
   sheet.querySelector('[data-export]').onclick = exportBackup;
   sheet.querySelector('[data-import]').onchange = async e => {
     const file = e.target.files[0];
